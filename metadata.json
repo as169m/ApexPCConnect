@@ -1,0 +1,6 @@
+{
+  "name": "Apex Connect",
+  "description": "Local-first encrypted Android and Windows phone-to-PC integration platform for discovery, mutual pairing, file transfer, shared clipboard, remote input, media control, presentation control, and system monitoring.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

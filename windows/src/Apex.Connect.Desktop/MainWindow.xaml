@@ -1,0 +1,42 @@
+<Window x:Class="Apex.Connect.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Apex Connect Desktop — Secure Phone &amp; PC Hub"
+        Height="680" Width="1060"
+        Background="#080C14" Foreground="#F8FAFC">
+    <Grid Margin="20">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="240"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0" Background="#0F172A" BorderBrush="#243244" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,0,16,0">
+            <StackPanel>
+                <TextBlock Text="APEX CONNECT" Foreground="#00D9FF" FontWeight="Bold" FontSize="13"/>
+                <TextBlock Text="Windows Companion" Foreground="#94A3B8" FontSize="12" Margin="0,2,0,18"/>
+                <TextBlock Text="• Dashboard" Foreground="#F8FAFC" Margin="0,6"/>
+                <TextBlock Text="• Paired Devices" Foreground="#94A3B8" Margin="0,6"/>
+                <TextBlock Text="• File Transfers" Foreground="#94A3B8" Margin="0,6"/>
+                <TextBlock Text="• Clipboard &amp; Links" Foreground="#94A3B8" Margin="0,6"/>
+                <TextBlock Text="• Notification Center" Foreground="#94A3B8" Margin="0,6"/>
+                <TextBlock Text="• Remote Sessions" Foreground="#94A3B8" Margin="0,6"/>
+                <TextBlock Text="• System Monitor" Foreground="#94A3B8" Margin="0,6"/>
+                <TextBlock Text="• Developer Workspace" Foreground="#94A3B8" Margin="0,6"/>
+                <TextBlock Text="• Security &amp; Firewall" Foreground="#94A3B8" Margin="0,6"/>
+                <Button x:Name="EmergencyStopButton" Content="EMERGENCY STOP" Background="#EF4444" Foreground="White" FontWeight="Bold" Margin="0,24,0,0" Padding="10,8" Click="OnEmergencyStopClick"/>
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Column="1" Background="#0F172A" BorderBrush="#243244" BorderThickness="1" CornerRadius="14" Padding="24">
+            <StackPanel>
+                <TextBlock Text="Local-First Workstation Host (Protocol v1)" FontSize="22" FontWeight="Bold" Foreground="#F8FAFC"/>
+                <TextBlock x:Name="HostStatusText" Text="Listening on TCP 51420 (Private LAN only • Zero Cloud)" Foreground="#22C55E" Margin="0,6,0,18"/>
+                <TextBlock Text="SHA-256 Device Identity Fingerprint" Foreground="#94A3B8" FontSize="12"/>
+                <TextBox x:Name="FingerprintBox" IsReadOnly="True" Background="#1E293B" Foreground="#00D9FF" BorderBrush="#243244" Padding="10" Margin="0,4,0,16" FontFamily="Consolas"/>
+                <TextBlock Text="Short-Lived Pairing Invitation (180s TTL — Paste in Android App)" Foreground="#94A3B8" FontSize="12"/>
+                <TextBox x:Name="InvitePayloadBox" IsReadOnly="True" TextWrapping="Wrap" Height="110" Background="#1E293B" Foreground="#F8FAFC" BorderBrush="#243244" Padding="10" Margin="0,4,0,16" FontFamily="Consolas"/>
+                <Button Content="Refresh 180s Pairing Invitation" Background="#00D9FF" Foreground="#080C14" FontWeight="Bold" Padding="14,10" HorizontalAlignment="Left" Click="OnRefreshInviteClick"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

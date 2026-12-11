@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer Apex Hex Shield Frame (safe zone 21..87) -->
+    <path
+        android:fillColor="#7C3AED"
+        android:fillAlpha="0.28"
+        android:pathData="M54,23 L80,38 L80,70 L54,85 L28,70 L28,38 Z" />
+    <!-- Primary Cyan Geometric Apex Bridge / Link Mark -->
+    <path
+        android:fillColor="#00D9FF"
+        android:pathData="M54,28 L76,41 L76,49 L54,36 L32,49 L32,41 Z M32,59 L54,72 L76,59 L76,67 L54,80 L32,67 Z" />
+    <!-- Bidirectional Encrypted Core Nodes -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M40,49 L51,49 L51,59 L40,59 Z M57,49 L68,49 L68,59 L57,59 Z" />
+    <!-- Central Link Pulse Bar -->
+    <path
+        android:fillColor="#22C55E"
+        android:pathData="M49,52 L59,52 L59,56 L49,56 Z" />
+</vector>

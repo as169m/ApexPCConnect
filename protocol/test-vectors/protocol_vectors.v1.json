@@ -1,0 +1,35 @@
+{
+  "protocolVersion": 1,
+  "sasVectors": [
+    {
+      "name": "canonical-android-windows-pair",
+      "initiatorDeviceId": "android-11111111-2222-4333-8444-555555555555",
+      "responderDeviceId": "windows-aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+      "initiatorFingerprint": "11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00",
+      "responderFingerprint": "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99",
+      "inviteNonce": "test-nonce-2026-apex",
+      "expectedTranscript": "APEX-CONNECT-PAIR-V1|android-11111111-2222-4333-8444-555555555555|windows-aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee|11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00|AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99|test-nonce-2026-apex"
+    }
+  ],
+  "unsafePathVectors": [
+    "../secret.env",
+    "..\\Windows\\System32\\cmd.exe",
+    "/etc/passwd",
+    "C:\\Users\\Admin\\Desktop\\evil.bat",
+    "folder/../../escape.txt",
+    "CON.txt",
+    "NUL",
+    "valid/\u0000null.txt"
+  ],
+  "safePathVectors": [
+    "report.pdf",
+    "projects/AttendanceApp/README.md",
+    "photos/2026/IMG_001.jpg"
+  ],
+  "sensitiveClipboardVectors": [
+    "Your verification OTP is 482910",
+    "-----BEGIN OPENSSH PRIVATE KEY-----",
+    "ghp_1234567890abcdef1234567890abcdef1234",
+    "sk-live-abcdef1234567890abcdef1234567890"
+  ]
+}

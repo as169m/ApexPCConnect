@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Apex Connect</string>
+    <string name="app_tagline">Local-First Secure Phone &amp; PC Integration</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_devices">Devices</string>
+    <string name="nav_transfers">Transfers</string>
+    <string name="nav_remote">Remote</string>
+    <string name="nav_security">Security</string>
+    <string name="emergency_stop">Emergency Stop</string>
+    <string name="emergency_stop_active">Emergency Stop Active</string>
+    <string name="action_scan_lan">Scan LAN</string>
+    <string name="action_manual_connect">Manual IP</string>
+    <string name="action_qr_pair">Pair via Code</string>
+    <string name="action_resume">Resume Operations</string>
+    <string name="status_connected">Authenticated &amp; Encrypted</string>
+    <string name="status_disconnected">No Active Session</string>
+    <string name="local_only_badge">100% Local LAN • Zero Cloud</string>
+</resources>

@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apexconnect.local/schemas/envelope.v1.schema.json",
+  "title": "ApexConnectEnvelopeV1",
+  "type": "object",
+  "required": [
+    "protocolVersion",
+    "messageId",
+    "messageType",
+    "sourceDeviceId",
+    "timestamp"
+  ],
+  "properties": {
+    "protocolVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "messageId": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 64
+    },
+    "correlationId": {
+      "type": ["string", "null"],
+      "maxLength": 64
+    },
+    "messageType": {
+      "type": "string",
+      "enum": [
+        "hello",
+        "pair_request",
+        "pair_challenge",
+        "pair_confirm",
+        "pair_reject",
+        "request",
+        "response",
+        "event",
+        "ping",
+        "pong",
+        "emergency_stop"
+      ]
+    },
+    "sourceDeviceId": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 64
+    },
+    "targetDeviceId": {
+      "type": ["string", "null"],
+      "maxLength": 64
+    },
+    "capability": {
+      "type": ["string", "null"],
+      "pattern": "^[a-z]+(\\.[a-z_]+)+$"
+    },
+    "timestamp": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "nonce": {
+      "type": ["string", "null"],
+      "minLength": 8,
+      "maxLength": 64
+    },
+    "status": {
+      "type": ["string", "null"],
+      "enum": ["success", "error", "denied", null]
+    },
+    "errorCode": {
+      "type": ["string", "null"]
+    },
+    "errorMessage": {
+      "type": ["string", "null"],
+      "maxLength": 512
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}

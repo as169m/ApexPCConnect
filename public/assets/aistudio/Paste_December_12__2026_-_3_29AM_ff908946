@@ -1,0 +1,3373 @@
+# Apex Connect – Secure Phone & PC Integration Platform
+
+## 1. Role and project objective
+
+Act as a Principal Software Architect, Senior Android Developer, C# .NET Developer, Windows Desktop Application Engineer, Network Protocol Engineer, Cybersecurity Architect, Distributed Systems Engineer and Professional UI/UX Designer.
+
+Design and develop a complete, production-ready cross-platform device connectivity ecosystem named **Apex Connect – Phone & PC Integration**.
+
+Combine useful capabilities inspired by:
+
+- KDE Connect
+- Microsoft Phone Link
+- LocalSend
+- AirDroid
+- Pushbullet
+- Unified Remote
+- Intel Unison
+- Syncthing
+- Remote presentation controllers
+
+The application should connect Android phones and Windows computers through secure local network communication.
+
+Primary objectives:
+
+- Wireless bidirectional file transfer
+- Folder transfer and synchronization
+- Shared clipboard
+- Notification mirroring
+- Remote media control
+- Remote mouse and keyboard
+- Presentation controls
+- PC system monitoring
+- Phone battery monitoring
+- Cross-device link sharing
+- Developer workstation integration
+- Encrypted device discovery and pairing
+- Secure remote commands
+- Apex ecosystem integration
+
+The core application must operate without internet connectivity, cloud accounts, paid infrastructure or mandatory subscriptions.
+
+## 2. Project components
+
+Build three major components.
+
+### Apex Connect Android
+
+A complete native Android application.
+
+### Apex Connect Desktop
+
+A professional Windows desktop companion application with system tray integration.
+
+### Apex Connect Protocol
+
+A shared communication protocol specification containing:
+
+- Device identity
+- Discovery messages
+- Pairing messages
+- Authentication messages
+- Connection lifecycle
+- Command envelopes
+- Event envelopes
+- File-transfer messages
+- Capability definitions
+- Error responses
+- Security requirements
+- Protocol versioning
+
+Kotlin and C# implementations must conform to the same protocol.
+
+Do not attempt to share Android-specific source code directly with Windows.
+
+## 3. Android technology stack
+
+Use:
+
+- Kotlin
+- Jetpack Compose
+- Material Design 3
+- Clean Architecture
+- MVVM
+- Hilt
+- Room SQLite
+- Jetpack DataStore
+- Kotlin Coroutines
+- Kotlin Flow
+- Kotlin Serialization
+- Navigation Compose
+- Android Network Service Discovery
+- ConnectivityManager
+- Android Keystore
+- BiometricPrompt
+- NotificationListenerService
+- Android MediaSession APIs
+- Storage Access Framework
+- MediaStore
+- WorkManager
+- Foreground Services where eligible
+- CameraX
+- Offline QR code scanner
+- OkHttp
+- Maintained TLS and WebSocket implementations
+- Jetpack Glance
+- JUnit
+- MockK
+- Turbine
+- Compose UI Testing
+- Gradle Kotlin DSL
+
+Platform requirements:
+
+- Minimum Android: Android 10, API 29
+- Compile SDK: Latest stable compatible SDK
+- Target SDK: Current Google Play-compatible SDK
+- Initial physical device: OnePlus Nord CE 2
+- Proposed package: space.apexvision.connect
+
+Use official Android APIs.
+
+Do not require root, ADB, Shizuku or device administrator privileges.
+
+## 4. Windows technology stack
+
+Use:
+
+- C#
+- Current supported .NET LTS release
+- WPF
+- MVVM
+- CommunityToolkit.Mvvm
+- Microsoft.Extensions.DependencyInjection
+- Microsoft.Extensions.Hosting
+- System.Text.Json
+- Microsoft.Data.Sqlite
+- ASP.NET Core/Kestrel where appropriate
+- System.Net.Sockets
+- System.Net.Security
+- System.Security.Cryptography
+- Windows CNG
+- Windows DPAPI
+- Windows Credential Manager where appropriate
+- Windows Performance Counters
+- WMI/CIM where required
+- Windows Media Session APIs
+- Windows Clipboard APIs
+- Win32 SendInput for explicitly authorized remote input
+- Windows notification APIs
+- Windows system tray integration
+- xUnit
+- Moq or compatible testing library
+
+Support:
+
+- Windows 11
+- Compatible Windows 10 installations where runtime and OS support permit
+- x64 architecture
+- Optional ARM64 build
+
+Create a professional dark desktop application.
+
+Prefer WPF for mature desktop integration and broad compatibility.
+
+Do not require administrator privileges for ordinary operation.
+
+Keep privileged operations optional, separately authorized and disabled by default.
+
+## 5. Apex Core SDK integration
+
+Inspect the existing Apex Core SDK before implementation.
+
+Reuse Android SDK modules for:
+
+- Design system
+- Theme engine
+- Secure storage
+- Cryptographic interfaces
+- Networking
+- Permissions
+- Storage
+- File operations
+- Notifications
+- Background tasks
+- Backup
+- Device information
+- Secure IPC
+- Application registry
+- Capability contracts
+- Event bus
+- Diagnostics
+- Command engine
+
+Do not assume every planned module has been implemented.
+
+Create a Windows-specific shared foundation named Apex.Connect.Core.
+
+This Windows library should provide corresponding platform-independent models and Windows-specific implementations.
+
+Maintain protocol compatibility rather than duplicating Android-specific code.
+
+## 6. Communication architecture
+
+Implement a local-first peer-to-peer network architecture.
+
+Communication components:
+
+- DeviceDiscoveryService
+- DeviceIdentityManager
+- PairingManager
+- TrustManager
+- ConnectionManager
+- SecureTransport
+- MessageRouter
+- CapabilityRegistry
+- CommandDispatcher
+- EventDispatcher
+- FileTransferManager
+- ClipboardSyncManager
+- NotificationMirrorManager
+- RemoteInputManager
+- MediaControlManager
+- SystemMonitoringManager
+- ConnectionDiagnostics
+
+Use a dedicated authenticated control channel for commands and events.
+
+Use separate authenticated transfer streams or connections for large files.
+
+Prevent large file transfers from blocking remote controls and notification delivery.
+
+Use bounded message queues and cancellation.
+
+## 7. Supported connection methods
+
+Implement progressively:
+
+### Local Wi-Fi
+
+Primary connection method.
+
+Both devices communicate directly over the same accessible local network.
+
+### Ethernet and Wi-Fi
+
+Allow the Windows computer to connect through Ethernet while the phone uses Wi-Fi on the same network.
+
+### Mobile hotspot
+
+Support direct communication when devices are connected through a compatible phone or PC hotspot.
+
+### Manual IP connection
+
+Allow users to enter:
+
+- IP address
+- Port
+- Device name
+
+### QR-based connection
+
+Allow scanning a QR code displayed by the Windows application.
+
+### Optional USB networking
+
+Evaluate communication through supported USB tethering or an authorized local network interface.
+
+Do not require USB debugging.
+
+### Optional remote connectivity
+
+Support a future authenticated relay or user-configured VPN.
+
+Do not expose local control endpoints directly to the public internet.
+
+Bluetooth-based transport can be evaluated as an optional future module.
+
+## 8. Automatic device discovery
+
+Implement local network discovery using:
+
+- mDNS
+- DNS-SD
+- Android Network Service Discovery
+- Optional bounded UDP discovery
+- Manual connection fallback
+
+Suggested service identifier:
+
+    _apexconnect._tcp
+
+Discovery information:
+
+- Device identifier
+- Device display name
+- Platform
+- Protocol version
+- Service port
+- Public identity fingerprint
+- Supported connection capabilities
+
+Do not include passwords, clipboard contents, personal files or sensitive identifiers in discovery broadcasts.
+
+Treat discovered devices as untrusted until authenticated and paired.
+
+Allow discoverability to be disabled.
+
+## 9. Device discovery screen
+
+Display:
+
+- Nearby devices
+- Device name
+- Operating system
+- Device icon
+- Connection method
+- Pairing status
+- Last seen
+- Supported protocol version
+- Connection availability
+
+Provide:
+
+- Refresh discovery
+- Scan QR code
+- Add device manually
+- Request pairing
+- Connect
+- View device details
+- Forget device
+- Block unknown device
+
+Do not treat network visibility as proof of trust.
+
+## 10. Device identity architecture
+
+Generate a persistent cryptographic identity during first launch.
+
+Each device should maintain:
+
+- Random device UUID
+- Display name
+- Public identity key or certificate
+- Private identity key
+- Identity fingerprint
+- Platform information
+- Creation timestamp
+- Supported protocol versions
+
+Store private identity material using appropriate platform protection.
+
+Android:
+
+- Android Keystore where compatible
+- Application-private encrypted storage where necessary
+
+Windows:
+
+- CNG-backed key storage
+- DPAPI-protected application credentials
+- Current-user access restrictions
+
+Never identify a trusted device using its IP address, MAC address or display name alone.
+
+## 11. Encrypted device pairing
+
+Implement secure mutual device pairing.
+
+Pairing methods:
+
+### QR pairing
+
+Windows displays a QR code containing a short-lived pairing invitation and identity verification information.
+
+Android scans the QR code and verifies the connection.
+
+### Verification code pairing
+
+Both devices display a matching verification code derived from an authenticated pairing transcript.
+
+The user confirms the matching code on both devices.
+
+### Manual pairing
+
+Connect using a manually entered address and explicitly verify device identity.
+
+Pairing security requirements:
+
+- Short-lived invitation
+- Cryptographic identity verification
+- Mutual authentication
+- Replay protection
+- Attempt throttling
+- User confirmation on both devices
+- Secure trust record persistence
+- Pairing cancellation
+- Invitation expiration
+
+Never use a short displayed numeric code directly as an encryption key.
+
+Use a reviewed pairing protocol and established cryptographic primitives.
+
+Do not implement custom cryptographic handshake algorithms.
+
+## 12. Secure transport
+
+Use established secure transport protocols.
+
+Prefer:
+
+- TLS 1.3 where supported
+- Mutual TLS or another reviewed mutually authenticated transport
+- Pinned paired-device identities
+- Ephemeral session key agreement provided by the selected protocol
+
+Support:
+
+- Confidentiality
+- Message integrity
+- Mutual authentication
+- Forward secrecy where provided
+- Session establishment
+- Session expiration
+- Reconnection
+- Certificate rotation
+- Trust revocation
+
+During initial pairing, verify identity using the approved out-of-band pairing mechanism.
+
+After pairing, reject unexpected identity changes.
+
+Never use trust-all certificate handlers.
+
+Never silently accept a changed device certificate.
+
+Do not send application commands through plaintext fallback connections.
+
+## 13. Paired-device management
+
+Allow multiple devices.
+
+Device categories:
+
+- Personal phone
+- Development PC
+- Laptop
+- Office computer
+- Home computer
+- Tablet
+- Test device
+
+Each device record should contain:
+
+- Device identifier
+- Display name
+- Platform
+- Public identity fingerprint
+- Pairing date
+- Last connected date
+- Last known address
+- Protocol version
+- Trust status
+- Approved capabilities
+- Connection preferences
+- Notification preferences
+- File-transfer preferences
+
+Provide:
+
+- Rename device
+- Reconnect
+- Disconnect
+- Disable capabilities
+- Revoke trust
+- Unpair
+- Forget device
+- Review access history
+
+Revocation must terminate active authorization and invalidate applicable sessions.
+
+## 14. Capability-based authorization
+
+Every paired device must have independently configurable permissions.
+
+Example capabilities:
+
+- device.info.read
+- device.battery.read
+- file.send
+- file.receive
+- folder.sync
+- clipboard.read
+- clipboard.write
+- notification.mirror
+- notification.dismiss
+- media.control
+- remote.input
+- presentation.control
+- system.metrics.read
+- system.processes.read
+- system.command.invoke
+- device.find
+- screenshot.request
+- developer.workspace.open
+- backup.transfer
+
+Use deny-by-default authorization.
+
+Pairing must not automatically grant every capability.
+
+Require explicit additional approval for:
+
+- Remote keyboard and mouse
+- Clipboard access
+- Notification mirroring
+- Screenshot capture
+- System commands
+- File deletion
+- Folder synchronization
+- Access to developer workspaces
+
+Allow device-specific permission revocation.
+
+## 15. Protocol message specification
+
+Create a documented message envelope.
+
+Example:
+
+    {
+      "protocolVersion": 1,
+      "messageId": "uuid",
+      "messageType": "request",
+      "sourceDeviceId": "android-device-id",
+      "targetDeviceId": "windows-device-id",
+      "capability": "system.metrics.read",
+      "timestamp": 1796985000000,
+      "payload": {
+        "metrics": ["cpu", "memory", "disk"]
+      }
+    }
+
+Example response:
+
+    {
+      "protocolVersion": 1,
+      "messageId": "uuid",
+      "correlationId": "original-message-id",
+      "messageType": "response",
+      "status": "success",
+      "payload": {
+        "cpuPercent": 24,
+        "memoryPercent": 62
+      }
+    }
+
+The displayed values are examples only.
+
+Implement:
+
+- Protocol version negotiation
+- Request correlation
+- Schema validation
+- Payload limits
+- Timeouts
+- Cancellation
+- Error normalization
+- Idempotency where appropriate
+- Replay protection for sensitive operations
+- Unknown message handling
+
+Treat identity fields inside messages as untrusted claims.
+
+Derive authenticated peer identity from the secure transport session.
+
+## 16. Connection lifecycle
+
+Create a connection state machine:
+
+    Undiscovered
+        ↓
+    Discovered
+        ↓
+    PairingRequired
+        ↓
+    Pairing
+        ↓
+    Trusted
+        ↓
+    Connecting
+        ↓
+    Authenticating
+        ↓
+    Connected
+        ↓
+    Reconnecting / Disconnected / Revoked
+
+Support:
+
+- Heartbeats
+- Connection timeout
+- Idle timeout
+- Network change detection
+- Automatic reconnection
+- Exponential backoff
+- Connection recovery
+- Duplicate connection resolution
+- Protocol incompatibility handling
+- Device unavailable status
+
+Do not report a device as connected when the authenticated session is unavailable.
+
+## 17. Android application onboarding
+
+Create onboarding screens for:
+
+- Welcome
+- Feature introduction
+- Local-first privacy explanation
+- Create device identity
+- Discover Windows PC
+- Pair through QR code
+- Verify device identity
+- Select permitted capabilities
+- Configure transfer destination
+- Configure notification mirroring
+- Configure clipboard options
+- Configure background behavior
+- Select theme
+
+Request permissions only when related functionality is enabled.
+
+Do not require notification access, media access or location permissions simply to pair devices.
+
+## 18. Android dashboard
+
+Display:
+
+- Connected devices
+- Device availability
+- Current connection method
+- Connection security status
+- Phone battery percentage
+- PC battery percentage where applicable
+- Active transfers
+- Pending transfers
+- Recent shared files
+- Recent shared links
+- Clipboard status
+- Notification mirroring status
+- PC system health
+- Remote session status
+
+Quick actions:
+
+- Send files
+- Receive files
+- Send text
+- Send link
+- Open clipboard
+- Remote mouse
+- Remote keyboard
+- Media control
+- Presentation mode
+- Find device
+- System monitor
+- Developer workspace
+
+Allow dashboard customization.
+
+## 19. Wireless file transfer
+
+Implement fast bidirectional file transfer between Android and Windows.
+
+Support:
+
+- Single-file transfer
+- Multiple-file transfer
+- Batch transfer
+- Folder transfer
+- Recursive folder transfer
+- Large-file transfer
+- Images
+- Videos
+- Audio
+- Documents
+- APK files
+- Archives
+- Source code
+- User-authorized project folders
+
+Provide:
+
+- File selection
+- Destination selection
+- Transfer preview
+- Accept or reject
+- Transfer progress
+- Transfer speed
+- Transferred bytes
+- Remaining bytes
+- Estimated remaining duration
+- Pause
+- Resume
+- Cancel
+- Retry
+- Transfer history
+
+Use streaming I/O.
+
+Do not load entire large files into memory.
+
+Do not automatically install received APK files or execute received programs.
+
+## 20. Reliable file transfer protocol
+
+Create a dedicated transfer engine.
+
+Suggested transfer lifecycle:
+
+    Requested
+        ↓
+    AwaitingApproval
+        ↓
+    Accepted
+        ↓
+    Preparing
+        ↓
+    Transferring
+        ↓
+    Verifying
+        ↓
+    Completed
+
+Additional states:
+
+- Paused
+- Disconnected
+- Resuming
+- Cancelled
+- Rejected
+- Failed
+- InsufficientStorage
+- Conflict
+
+Implement:
+
+- Transfer IDs
+- File manifests
+- Configurable chunk sizes
+- Chunk offset tracking
+- Resume checkpoints
+- File-size validation
+- SHA-256 integrity verification
+- Transfer cancellation
+- Partial-file cleanup
+- Safe finalization
+
+Persist resumable transfer state.
+
+Validate that the source file has not changed before resuming an interrupted transfer.
+
+Never mark a file as successfully received before integrity verification.
+
+## 21. Folder transfer
+
+Support sending complete folders while preserving directory structure.
+
+Allow:
+
+- Include subfolders
+- Exclude hidden files
+- Exclude selected extensions
+- Exclude generated development directories
+- Exclude sensitive files
+- Preview folder contents
+- Calculate total size
+- Transfer only selected files
+- Preserve timestamps where supported
+
+Protect against:
+
+- Path traversal
+- Absolute path injection
+- Unsafe filenames
+- Symbolic link escapes
+- Windows reserved filenames
+- Invalid destination paths
+- Excessive nesting
+
+Treat received file paths as untrusted.
+
+Ensure every destination remains inside the user-approved directory.
+
+## 22. Developer project transfer
+
+Create a special project transfer mode.
+
+Support transferring authorized projects such as:
+
+- React JS
+- React Native
+- Expo
+- PHP
+- Python
+- Android Studio
+- Node.js
+- WordPress
+- SQL scripts
+- Docker configurations
+
+Default suggested exclusions:
+
+    node_modules/
+    .gradle/
+    build/
+    dist/
+    .expo/
+    .venv/
+    venv/
+    __pycache__/
+    .cache/
+
+Also identify sensitive files such as:
+
+    .env
+    *.pem
+    *.key
+    *.jks
+    *.keystore
+    credentials.json
+    service-account.json
+
+Exclude sensitive credentials by default.
+
+Allow users to review and override individual exclusions explicitly.
+
+Support .gitignore-inspired transfer rules.
+
+Do not execute project scripts during inspection or transfer.
+
+## 23. File conflict management
+
+Support:
+
+- Ask every time
+- Skip existing
+- Keep both
+- Rename incoming file
+- Replace existing file
+- Replace only after confirmation
+- Compare file checksums
+- Replace based on explicit revision policy
+
+Do not overwrite existing files silently.
+
+Show:
+
+- Existing filename
+- Incoming filename
+- Existing size
+- Incoming size
+- Modification timestamps
+- Checksum comparison where available
+
+Preserve recovery options where practical.
+
+## 24. Android storage integration
+
+Use supported Android storage APIs.
+
+Support:
+
+- Application-specific storage
+- MediaStore
+- Storage Access Framework
+- Downloads
+- User-selected directories
+- SD cards where authorized
+- USB storage where supported
+
+Use persistable URI permissions when available.
+
+Do not assume every content URI corresponds to a filesystem path.
+
+Do not require broad all-files access for ordinary file transfer.
+
+Handle revoked storage authorization.
+
+Integrate Android Share Target functionality so users can share files and links directly to Apex Connect from other applications.
+
+## 25. Windows file integration
+
+Support:
+
+- Drag and drop files into Apex Connect
+- Drag and drop folders
+- Send from file picker
+- Send from clipboard
+- Send from selected workspace
+- Open received file directory
+- Copy received file path
+- Windows Explorer context-menu integration where appropriate
+
+Suggested context-menu command:
+
+    Send with Apex Connect
+
+Keep shell integration optional.
+
+Do not automatically execute received files.
+
+Preserve Windows security markings and warn about potentially unsafe executable content.
+
+## 26. Transfer queue manager
+
+Support:
+
+- Multiple queued transfers
+- Configurable concurrent transfers
+- Transfer priority
+- Pause queue
+- Resume queue
+- Cancel selected transfer
+- Cancel all transfers
+- Retry failed transfers
+- Bandwidth limit
+- Wi-Fi-only transfers
+- Unmetered-network preference
+
+Provide separate limits for upload and download.
+
+Use fair resource allocation so control messages remain responsive.
+
+## 27. Shared clipboard
+
+Implement a secure cross-device clipboard feature.
+
+Support:
+
+- Plain text
+- URLs
+- Code snippets
+- JSON
+- SQL
+- Formatted text where compatible
+- Images where explicitly supported
+- File references through approved transfer mechanisms
+
+Clipboard modes:
+
+- Manual send
+- Manual receive
+- Windows-to-phone suggestion
+- Phone-to-Windows sharing
+- Optional automatic Windows clipboard synchronization
+- Foreground Android clipboard synchronization where permitted
+
+Android restricts background clipboard access.
+
+Do not claim continuous universal background clipboard monitoring on Android.
+
+Provide alternatives:
+
+- Open Apex Connect and send clipboard
+- Android share menu
+- Explicit copy-and-send action
+- Optional user-selected compatible keyboard integration in a later phase
+
+Do not misuse Accessibility Services to bypass clipboard restrictions.
+
+## 28. Clipboard security
+
+Implement:
+
+- Sensitive clipboard detection where supported
+- Manual review
+- Maximum clipboard payload size
+- Clipboard item expiration
+- Clipboard history toggle
+- Duplicate suppression
+- Origin device tracking
+- Sequence identifiers
+- Synchronization loop prevention
+- Clear clipboard history
+
+Exclude suspected sensitive values from automatic synchronization, including:
+
+- OTP codes
+- Passwords
+- API keys
+- Authentication tokens
+- SSH private keys
+- Financial authentication information
+
+Sensitive-data detection is advisory and cannot identify every secret.
+
+Provide an option to disable automatic synchronization entirely.
+
+Do not store clipboard history by default for sensitive content.
+
+Never retrieve protected Apex Vault clipboard data through unauthorized mechanisms.
+
+## 29. Shared clipboard history
+
+Provide optional encrypted clipboard history.
+
+Display:
+
+- Content preview
+- Source device
+- Content type
+- Created time
+- Received time
+- Favorite status
+
+Actions:
+
+- Copy again
+- Send to device
+- Pin
+- Delete
+- Clear history
+- Save as snippet
+
+Support configurable retention:
+
+- 1 hour
+- 1 day
+- 7 days
+- 30 days
+- Manual deletion
+
+Disable history for explicitly sensitive items.
+
+## 30. Cross-device text and link sharing
+
+Allow users to send:
+
+- Website URLs
+- Documentation links
+- GitHub repository URLs
+- API endpoint references
+- Map links
+- Selected text
+- Code snippets
+- Notes
+- Phone numbers
+- Email addresses
+
+Provide a received-link inbox.
+
+Actions:
+
+- Open
+- Copy
+- Save
+- Share
+- Open in Apex Browser
+- Save to Apex Planner
+- Save to Apex DevKit
+- Delete
+
+Do not automatically open untrusted links.
+
+Validate URI schemes.
+
+Require confirmation for non-HTTP schemes and application-launching links.
+
+## 31. Android notification mirroring
+
+Implement optional NotificationListenerService integration.
+
+Mirror authorized Android notifications to Windows.
+
+Support:
+
+- Application name
+- Application icon where safely available
+- Notification title
+- Notification body
+- Timestamp
+- Category
+- Priority
+- Group identifier
+- Notification removal event
+
+Provide:
+
+- Application allowlist
+- Application blocklist
+- Notification category filters
+- Keyword filters
+- Quiet hours
+- Duplicate suppression
+- Privacy mode
+- Notification history toggle
+
+Only mirror notifications after the user explicitly grants notification access.
+
+Do not automatically mirror OTPs, banking information or password-manager notifications.
+
+Respect Android restrictions on redacted or protected notifications.
+
+## 32. Windows notification center
+
+Create a dedicated notification inbox.
+
+Display:
+
+- Mirrored notifications
+- Source phone
+- Application name
+- Timestamp
+- Read or unread state
+- Notification category
+- Available supported actions
+
+Support:
+
+- Search
+- Filter by application
+- Filter by device
+- Mark as read
+- Clear local history
+- Dismiss on phone where authorized
+- Open related application on phone through supported interaction
+- Optional quick reply when a genuine authorized notification RemoteInput action is available
+
+Do not fabricate quick-reply capability for unsupported applications.
+
+Require explicit user interaction before sending messages or replies.
+
+## 33. Notification privacy
+
+Provide mirroring modes:
+
+- All explicitly selected applications
+- Important notifications only
+- Application name only
+- Title only
+- Full content
+- Private mode
+- Disabled
+
+Never display sensitive notification content on the Windows lock screen by default.
+
+Provide an option to suppress mirroring when:
+
+- PC is locked
+- Presentation mode is active
+- Focus mode is active
+- Screen sharing is active where detectable
+- User-configured quiet hours are active
+
+Do not promise detection of every screen-sharing application.
+
+## 34. PC-to-phone notifications
+
+Allow the Windows companion to send Apex-owned notifications to Android.
+
+Examples:
+
+- File transfer completed
+- Build completed
+- Build failed
+- Backup completed
+- Disk space warning
+- Server status changed
+- Development task completed
+- Scheduled operation requires attention
+
+Integrate approved Windows event sources.
+
+Do not claim unrestricted access to every Windows application's notification content.
+
+Use supported Windows notification access mechanisms only where available and authorized.
+
+## 35. Remote media controls
+
+Allow Android to control supported media sessions on Windows.
+
+Support:
+
+- Play
+- Pause
+- Play/pause toggle
+- Next track
+- Previous track
+- Seek where supported
+- Volume adjustment
+- Mute
+- Unmute
+- Media session selection
+
+Display:
+
+- Track title
+- Artist
+- Album
+- Application name
+- Playback status
+- Duration
+- Current position
+- Artwork where available
+
+Use Windows Global System Media Transport Controls and appropriate audio APIs.
+
+Do not assume every Windows application exposes media metadata or supports every control.
+
+## 36. Phone media controls from Windows
+
+Allow Windows to control authorized Android media sessions.
+
+Support available:
+
+- Play
+- Pause
+- Next
+- Previous
+- Seek
+- Media session metadata
+
+Integrate Apex Media Player directly through secure capabilities.
+
+For other Android media applications, use supported media-session access with required authorization.
+
+Do not simulate playback status.
+
+Do not claim access to protected media content.
+
+## 37. Remote mouse and touchpad
+
+Create a professional Android remote touchpad.
+
+Support:
+
+- Single-finger mouse movement
+- Tap to left-click
+- Double tap
+- Right-click gesture
+- Two-finger scrolling
+- Drag
+- Drop
+- Click-and-hold
+- Configurable pointer sensitivity
+- Pointer acceleration
+- Horizontal scrolling
+- Vertical scrolling
+- Dedicated mouse buttons
+
+Use Windows supported input APIs.
+
+Remote input must:
+
+- Be explicitly enabled on Windows.
+- Be authorized per paired device.
+- Display a visible session indicator.
+- Provide an immediate stop control.
+- Terminate when the device disconnects or authorization expires.
+
+Do not inject input into protected Windows login screens or secure UAC desktops.
+
+## 38. Remote keyboard
+
+Provide a full remote keyboard interface.
+
+Support:
+
+- Text input
+- Backspace
+- Delete
+- Enter
+- Tab
+- Escape
+- Arrow keys
+- Home
+- End
+- Page Up
+- Page Down
+- Ctrl
+- Alt
+- Shift
+- Windows key
+- Function keys
+- Configurable shortcuts
+
+Support Unicode text entry where compatible.
+
+Provide developer keys:
+
+    { } [ ] ( ) < >
+    / \ | ~ ` $ ; :
+
+Do not implement keylogging.
+
+Do not record the user's Windows keyboard activity.
+
+Remote keyboard input must be transmitted only during an explicitly active authorized session.
+
+Never provide mechanisms for bypassing Windows secure input restrictions.
+
+## 39. Windows shortcut controller
+
+Provide configurable desktop shortcuts.
+
+Examples:
+
+- Switch application
+- Open File Explorer
+- Show desktop
+- Search Windows
+- Open Task Manager
+- Switch virtual desktop
+- Lock workstation
+- Open approved application
+- Minimize active window
+- Maximize active window
+
+Use supported Windows APIs or approved keyboard shortcuts.
+
+Require confirmation for potentially disruptive actions.
+
+Clearly identify commands unavailable in protected or elevated windows.
+
+## 40. Remote presentation controller
+
+Create a presentation remote inspired by professional wireless presentation controllers.
+
+Support:
+
+- Start presentation where supported
+- Next slide
+- Previous slide
+- First slide
+- Last slide
+- End presentation
+- Black screen where supported
+- White screen where supported
+- Presentation timer
+- Elapsed time
+- Remaining configured duration
+- Vibration reminders
+
+Supported application targets:
+
+- Microsoft PowerPoint
+- LibreOffice Impress
+- Browser-based presentations
+- PDF presentation viewers
+- Custom keyboard mapping
+
+Use presentation-specific APIs where available.
+
+Otherwise use configurable approved keyboard shortcuts.
+
+Do not fabricate slide numbers or presentation metadata when unavailable.
+
+## 41. Advanced presentation features
+
+Provide optional:
+
+- Current slide preview
+- Next slide preview
+- Speaker notes
+- Slide number
+- Presentation progress
+- Presenter checklist
+- Audience question notes
+
+Only implement features when the presentation application exposes a legitimate API or the user explicitly enables approved screen capture.
+
+Do not silently capture the Windows desktop.
+
+Do not claim universal compatibility with every presentation application.
+
+## 42. PC system monitoring
+
+Create a professional Windows monitoring dashboard accessible from Android.
+
+Collect actual Windows metrics:
+
+- CPU utilization
+- CPU core count
+- Processor name
+- Memory usage
+- Available memory
+- Total memory
+- Disk usage
+- Available disk space
+- Disk read/write activity
+- Network throughput
+- Network interfaces
+- System uptime
+- Windows version
+- System architecture
+- Battery status on laptops
+- Charging status
+- GPU metrics where available
+- Temperature metrics where available
+
+Use appropriate Windows APIs and performance counters.
+
+Clearly distinguish unavailable metrics from zero values.
+
+Do not fabricate CPU temperature or GPU utilization.
+
+## 43. PC hardware information
+
+Provide hardware details where supported:
+
+- Computer manufacturer
+- Computer model
+- Processor
+- Installed memory
+- Storage drives
+- Graphics adapters
+- Display resolution
+- Network adapters
+- Operating system version
+- System architecture
+
+Do not collect hardware serial numbers unnecessarily.
+
+Display device information locally.
+
+Send only user-authorized information to paired devices.
+
+## 44. Live system performance charts
+
+Provide charts for:
+
+- CPU usage
+- Memory usage
+- Disk activity
+- Network upload speed
+- Network download speed
+- Storage availability
+- Battery percentage
+
+Support configurable sampling:
+
+- 1 second
+- 2 seconds
+- 5 seconds
+- 10 seconds
+- 30 seconds
+
+Use slower sampling when the monitoring dashboard is not visible.
+
+Avoid continuous high-frequency background monitoring.
+
+Support:
+
+- Live view
+- Last 15 minutes
+- Last hour
+- Last 24 hours
+- Configurable history retention
+
+## 45. Windows storage monitoring
+
+Create a storage dashboard.
+
+Display:
+
+- C drive capacity
+- Used storage
+- Free storage
+- Other drives
+- Low-space warnings
+- Authorized project directory sizes
+- Download folder size
+- Development directory sizes
+
+Optional integration with a Windows disk-space analyzer.
+
+Allow users to inspect authorized directory summaries.
+
+Do not expose the entire Windows filesystem to the phone automatically.
+
+Provide warnings for:
+
+- Low C drive space
+- Large generated development directories
+- Large backup files
+- Excessive build artifacts
+
+Never delete files automatically based solely on size.
+
+## 46. Process and application monitoring
+
+Provide an optional Windows process viewer.
+
+Display supported information:
+
+- Process name
+- Process ID
+- CPU usage
+- Memory usage
+- Application status
+- Start time where available
+
+Default mode must be read-only.
+
+Allow process termination only through a separately enabled capability with explicit confirmation.
+
+Protect critical operating system processes.
+
+Do not automatically terminate processes to claim performance improvements.
+
+Respect Windows user and privilege boundaries.
+
+## 47. Windows service monitoring
+
+Provide optional authorized service monitoring.
+
+Support:
+
+- Service name
+- Display name
+- Running status
+- Startup type
+- Last refresh
+- Health status
+
+Support user-selected development services, such as:
+
+- MySQL
+- SQL Server
+- Apache
+- Nginx
+- Docker-related services
+- Local development services
+
+Service start, stop and restart actions must be separately authorized.
+
+If elevation is required, use Windows-approved elevation on the PC.
+
+Do not bypass UAC.
+
+Do not install a privileged service merely to avoid user confirmation.
+
+## 48. Phone battery and device monitoring
+
+Display Android device information on Windows:
+
+- Battery percentage
+- Charging status
+- Battery temperature where available
+- Available storage
+- Total storage
+- Network connection type
+- Android version
+- Device model
+- Connection status
+- Apex Connect version
+
+Provide notifications for:
+
+- Low phone battery
+- Phone fully charged
+- Phone disconnected
+- Phone reconnected
+- Phone storage low
+
+Allow configurable thresholds.
+
+Do not continuously poll the Android device when event-based updates are sufficient.
+
+## 49. Find device
+
+Implement a bidirectional device-finding feature.
+
+Android can request Windows to:
+
+- Play a sound
+- Display an alert
+- Show an on-screen message
+
+Windows can request Android to:
+
+- Play a supported audible alert
+- Vibrate
+- Show a notification
+
+Respect system notification, volume and Do Not Disturb restrictions.
+
+Do not bypass silent mode or other protections unless legitimate platform-supported access is available and explicitly granted.
+
+Do not implement covert location tracking.
+
+## 50. Secure screenshot transfer
+
+Provide optional Windows screenshot sharing.
+
+Support:
+
+- Capture selected screen
+- Capture selected window where supported
+- Capture selected region through PC-side interaction
+- Send captured screenshot to Android
+
+Require:
+
+- Explicit capability approval
+- Visible capture indication
+- Local user confirmation by default
+- Authorized destination
+- Secure transfer
+
+Do not capture protected desktops, login screens or restricted content.
+
+For Android screenshots, use supported MediaProjection or user-selected screenshot files.
+
+Do not bypass Android screen-capture consent.
+
+## 51. Optional remote screen viewing
+
+Treat live desktop screen viewing as an advanced module.
+
+Use appropriate supported Windows screen-capture APIs and a reviewed streaming implementation.
+
+Support:
+
+- User-approved viewing session
+- Screen selection
+- Configurable quality
+- Frame rate limits
+- Session indicator
+- Pause sharing
+- End sharing
+- Local-only viewing by default
+
+Remote control and screen viewing must be separate capabilities.
+
+Do not provide stealth screen monitoring.
+
+Do not automatically resume screen sharing after reboot or reconnect without the required authorization.
+
+## 52. Remote command registry
+
+Create an allowlisted Windows command registry.
+
+Examples:
+
+    pc.status
+    pc.storage.summary
+    pc.open.project
+    pc.open.application
+    pc.lock
+    pc.backup.start
+    pc.media.pause
+    pc.presentation.next
+    pc.presentation.previous
+
+Each command must define:
+
+- Command identifier
+- Display name
+- Description
+- Input schema
+- Output schema
+- Required capability
+- Allowed device
+- Confirmation requirement
+- Timeout
+- Side-effect classification
+
+Do not expose an arbitrary CMD, PowerShell or shell execution endpoint.
+
+Do not concatenate network input directly into command-line arguments.
+
+Validate executable paths and parameters.
+
+## 53. Custom Windows shortcuts and approved commands
+
+Allow users to register their own fixed commands locally on the Windows PC.
+
+Example command profiles:
+
+- Open Android Studio
+- Open Visual Studio Code
+- Open selected project
+- Open database management application
+- Open GitHub repository
+- Start local development server
+- Start approved backup
+- Generate approved build
+- Open selected development folder
+
+Requirements:
+
+- Local registration
+- Fixed executable path
+- Defined arguments
+- Restricted optional parameters
+- Explicit capability assignment
+- Confirmation for sensitive execution
+- Execution history
+
+Prevent untrusted remote devices from defining new executable commands.
+
+Do not automatically execute commands embedded in received messages, files or clipboard data.
+
+## 54. Windows power controls
+
+Provide optional controls:
+
+- Lock workstation
+- Sleep
+- Hibernate
+- Restart
+- Shutdown
+
+Keep disruptive power controls disabled by default.
+
+Require explicit confirmation and appropriate PC-side authorization.
+
+Show pending-operation warning.
+
+Support cancellation before execution where possible.
+
+Do not claim the phone can control an offline or powered-off PC through an ordinary active connection.
+
+## 55. Wake-on-LAN
+
+Implement optional Wake-on-LAN.
+
+Support:
+
+- User-configured target
+- Network interface information
+- Authorized MAC address
+- Broadcast destination
+- Magic packet transmission
+- Wake request history
+
+Explain requirements:
+
+- Compatible network hardware
+- BIOS or UEFI configuration
+- Windows network adapter configuration
+- Supported power state
+- Reachable network segment
+
+Do not guarantee Wake-on-LAN on every computer or Wi-Fi adapter.
+
+Keep wake operations restricted to user-configured devices.
+
+## 56. Folder synchronization
+
+Create optional bidirectional folder synchronization.
+
+Support:
+
+- Phone to PC
+- PC to phone
+- Bidirectional
+- Backup-only
+- Manual synchronization
+- Scheduled synchronization
+- Synchronize when trusted Wi-Fi is available
+
+Each sync job should contain:
+
+- Job ID
+- Source device
+- Destination device
+- Source directory
+- Destination directory
+- Direction
+- Include rules
+- Exclude rules
+- Conflict strategy
+- Schedule
+- Enabled status
+- Last successful sync
+
+Require explicit directory authorization on both devices.
+
+## 57. Synchronization engine
+
+Implement:
+
+- Initial file inventory
+- Incremental change detection
+- File metadata comparison
+- Checksum comparison when required
+- Transfer queue
+- Revision tracking
+- Conflict detection
+- Interrupted sync recovery
+- Deletion tombstones
+- Sync history
+- Dry run
+- Preview changes
+
+Do not rely solely on modification timestamps for correctness.
+
+Handle:
+
+- Clock differences
+- File rename
+- File deletion
+- File modification on both devices
+- Permission changes
+- Directory removal
+- Unavailable device
+- Network interruption
+
+Never silently overwrite conflicting source files.
+
+## 58. Synchronization deletion policies
+
+Provide:
+
+- Never propagate deletion
+- Ask before deletion
+- Move deleted files to recovery directory where supported
+- Approved mirror mode
+- Retention-based cleanup
+
+Default to never propagating deletion.
+
+Require preview before enabling destructive mirror synchronization.
+
+Maintain conflict copies.
+
+Explain that synchronization is not a substitute for independent versioned backups.
+
+## 59. Shared development workspace
+
+Create a dedicated Developer Workspace module.
+
+Each workspace can associate:
+
+- Windows project directory
+- Android project directory
+- Git repository
+- IDE executable
+- Approved build command
+- Approved development server
+- API collection
+- Documentation directory
+- Backup destination
+- Associated Apex applications
+
+Example projects:
+
+- AttendanceApp
+- IBOS
+- React Native applications
+- PHP/MySQL APIs
+- Python Flask services
+- Client websites
+- Apex Core SDK
+- Apex ecosystem applications
+
+Allow opening a configured project on the Windows PC from the phone.
+
+Do not grant unrestricted access to unrelated directories.
+
+## 60. Remote developer build integration
+
+Allow users to register approved development tasks.
+
+Examples:
+
+- Gradle debug APK build
+- Gradle unit tests
+- React production build
+- JavaScript lint
+- TypeScript validation
+- PHP syntax validation
+- Python unit tests
+- Project backup
+
+Provide:
+
+- Task selection
+- Execution confirmation
+- Current status
+- Start time
+- End time
+- Exit code
+- Sanitized output
+- Cancellation where supported
+- Build history
+
+Display actual execution results.
+
+Do not automatically run downloaded scripts.
+
+Production deployment tasks must require additional confirmation.
+
+## 61. APK transfer and testing workflow
+
+Create a dedicated Android developer workflow.
+
+Example:
+
+    Start approved Android build on Windows
+        ↓
+    Wait for Gradle build completion
+        ↓
+    Identify generated APK
+        ↓
+    Calculate checksum
+        ↓
+    Notify Android
+        ↓
+    Transfer APK securely
+        ↓
+    Verify received APK
+        ↓
+    Offer Android installation flow
+
+Provide:
+
+- Recent APK builds
+- Project name
+- Build type
+- Version name
+- Version code
+- APK size
+- Build timestamp
+- Checksum
+- Signing certificate information where available
+
+Require Android's authorized installation flow.
+
+Never silently install APK files.
+
+Do not bypass unknown-source installation restrictions.
+
+## 62. Development log streaming
+
+Allow viewing approved development logs on Android.
+
+Examples:
+
+- Gradle build output
+- React Native Metro output
+- Expo development logs
+- PHP application logs
+- Python development logs
+- Approved Windows service logs
+
+Support:
+
+- Live output
+- Pause display
+- Search
+- Error highlighting
+- Warning highlighting
+- Copy selected output
+- Export sanitized output
+- Connection recovery
+
+Limit maximum history size.
+
+Redact credentials and sensitive environment values.
+
+Do not provide unrestricted access to every file or system log on Windows.
+
+## 63. Cross-device URL and localhost sharing
+
+Allow Windows to send development URLs to Android.
+
+Examples:
+
+    http://192.168.1.10:3000
+    http://192.168.1.10:5173
+    http://192.168.1.10:8080
+    http://192.168.1.10:5000
+
+Provide a helper that:
+
+- Identifies eligible local network interfaces.
+- Displays the selected PC LAN address.
+- Replaces localhost in a user-selected URL when appropriate.
+- Tests connectivity from Android.
+- Explains server binding and firewall requirements.
+
+Do not change development server binding automatically.
+
+Do not disable Windows Firewall.
+
+Do not expose development servers publicly.
+
+A local development server must be deliberately configured to accept connections from the authorized LAN.
+
+## 64. Developer QR code sharing
+
+Generate QR codes for:
+
+- Development URLs
+- Documentation links
+- Approved pairing invitations
+- Project references
+- Test environment URLs
+- Expo development URLs where applicable
+
+Support scanning from Android.
+
+Treat pairing QR codes differently from ordinary URL QR codes.
+
+Pairing invitations must expire.
+
+Do not embed long-lived secrets in QR codes.
+
+## 65. Remote application launching
+
+Allow Android to launch approved Windows applications.
+
+Provide a local Windows application registry.
+
+Example registered applications:
+
+- Visual Studio Code
+- Android Studio
+- Visual Studio
+- File Explorer
+- Windows Terminal
+- Browser
+- Database management application
+- Microsoft PowerPoint
+- Media player
+- Custom approved application
+
+Each entry should contain:
+
+- Application name
+- Executable identifier
+- Approved path
+- Optional fixed arguments
+- Allowed remote devices
+- Confirmation policy
+
+Do not allow arbitrary executable paths to be supplied by remote requests.
+
+## 66. Apex Automate integration
+
+Expose authorized capabilities:
+
+- connect.device.status
+- connect.device.battery
+- connect.file.send
+- connect.transfer.status
+- connect.sync.start
+- connect.sync.status
+- connect.pc.metrics.read
+- connect.media.control
+- connect.link.send
+- connect.notification.send
+- connect.workspace.open
+- connect.build.status
+
+Publish minimal events:
+
+- connect.device.paired
+- connect.device.connected
+- connect.device.disconnected
+- connect.transfer.started
+- connect.transfer.completed
+- connect.transfer.failed
+- connect.sync.completed
+- connect.sync.conflict
+- connect.pc.storage.low
+- connect.phone.battery.low
+- connect.build.completed
+- connect.build.failed
+
+Require capability authorization at both Android and Windows boundaries.
+
+Apex Automate must not bypass remote-input, file-access or command-execution approval requirements.
+
+## 67. Apex DevKit integration
+
+Support:
+
+- Send API documentation to Windows
+- Share code snippets
+- Share JSON responses
+- Send sanitized debugging logs
+- Transfer project files
+- Open authorized Windows workspace
+- Display approved build output
+- Receive generated APKs
+- Send development URLs
+- Request approved development task
+
+Example:
+
+    Apex DevKit opens AttendanceApp workspace.
+    Apex Connect requests Windows to open the approved project.
+    User starts an approved debug build.
+    Build completion is reported to Android.
+    Generated APK is transferred after authorization.
+
+Do not expose unrestricted developer credentials.
+
+Integrate Apex Vault for separately approved secret operations.
+
+## 68. Apex File Explorer integration
+
+Support:
+
+- Send selected files to PC
+- Receive files
+- Send selected folder
+- Open received file directory
+- Transfer authorized archives
+- Review transfer history
+- Open folder synchronization settings
+
+Use temporary content URI grants.
+
+Do not access Apex File Explorer's private database.
+
+The owning application must authorize each file operation.
+
+## 69. Apex Camera and Gallery integration
+
+Support:
+
+- Send selected photographs
+- Send selected videos
+- Transfer project photo albums
+- Backup selected media
+- Receive screenshots from Windows
+- Share images between devices
+
+Preserve original media by default.
+
+Provide optional metadata removal before sharing.
+
+Never automatically transfer private albums or encrypted Gallery content.
+
+## 70. Apex Planner integration
+
+Support:
+
+- Create maintenance reminder when disk space is low
+- Create task when a build fails
+- Create task when folder synchronization encounters conflicts
+- Schedule approved backup reminders
+- Add PC maintenance task
+- Create development session
+
+Transfer only required task metadata.
+
+Do not duplicate Apex Planner's scheduling engine unnecessarily.
+
+## 71. Apex Vault integration
+
+Allow Apex Vault to provide narrowly scoped credential authorization where required.
+
+Support:
+
+- Authorized device backup encryption operations
+- Approved server credential references
+- Protected integration configuration
+
+Never:
+
+- Synchronize the master password
+- Synchronize raw TOTP seeds
+- Mirror generated OTPs automatically
+- Export SSH private keys through clipboard
+- Access the complete Vault database
+- Remotely unlock Apex Vault
+
+Apex Connect's device pairing keys must remain independent of Apex Vault's encryption keys.
+
+## 72. Apex Launcher integration
+
+Support registered commands:
+
+    connect open
+    connect devices
+    connect status
+    connect pc status
+    connect pc storage
+    connect send
+    connect clipboard
+    connect media
+    connect presentation
+    connect remote
+    connect find pc
+    connect workspace development
+    connect build status
+    connect sync
+    connect disconnect
+
+Use secure command handlers.
+
+Do not interpret Launcher commands as arbitrary Windows shell commands.
+
+## 73. Apex Control Center integration
+
+Expose non-sensitive summaries:
+
+- Paired device count
+- Connected device count
+- Connection security state
+- Active transfer count
+- Transfer queue status
+- PC health summary
+- Phone battery summary
+- Backup transfer status
+- Synchronization status
+
+Allow opening relevant Apex Connect screens.
+
+Do not expose notification contents, clipboard history or confidential filenames by default.
+
+## 74. Windows companion application layout
+
+Create a professional WPF desktop interface.
+
+Navigation sidebar:
+
+- Dashboard
+- Devices
+- Transfers
+- Clipboard
+- Notifications
+- Remote Sessions
+- System Monitor
+- Folder Sync
+- Developer Workspace
+- Commands
+- History
+- Security
+- Settings
+
+Main dashboard:
+
+- Connected Android devices
+- Device battery
+- Connection status
+- File transfers
+- Recent notifications
+- System metrics
+- Development tasks
+- Synchronization summary
+
+Provide responsive layouts and resizable panels.
+
+## 75. Windows system tray integration
+
+Create a system tray application.
+
+Tray menu:
+
+- Open Apex Connect
+- Connected devices
+- Pair new device
+- Send file
+- Send clipboard
+- View notifications
+- Pause synchronization
+- Pause remote access
+- Disconnect all
+- Emergency stop
+- Settings
+- Exit
+
+Display connection indicators.
+
+Allow starting with Windows after explicit user configuration.
+
+Use per-user startup registration.
+
+Do not hide the application from the user.
+
+Closing the main window may minimize to tray if configured.
+
+Exiting must stop listeners and active remote sessions safely.
+
+## 76. Windows connection service
+
+Implement a user-session background host.
+
+Responsibilities:
+
+- Device discovery
+- Secure connection listening
+- Pairing
+- Message dispatch
+- File transfers
+- Approved remote input
+- System monitoring
+- Clipboard integration
+- Notification reception
+
+Prefer running under the current Windows user.
+
+Do not expose privileged operations through an unrestricted background service.
+
+If a Windows Service is introduced later, define a separate security model and authenticated IPC boundary between service and desktop application.
+
+Remember that Windows Services and interactive user sessions have different desktop-access capabilities.
+
+## 77. Windows Firewall integration
+
+Provide clear connection setup guidance.
+
+Support:
+
+- Detect local connection failure
+- Inspect relevant listener status
+- Display configured port
+- Explain private-network firewall requirements
+- Offer user-approved firewall rule setup
+
+Restrict inbound firewall rules to appropriate network profiles and local scope where feasible.
+
+Do not disable Windows Firewall.
+
+Do not create public-network inbound rules automatically.
+
+Do not automatically configure router port forwarding.
+
+## 78. Network diagnostics
+
+Create a connection diagnostics module.
+
+Display:
+
+- Android local network information
+- Windows local network information
+- Selected network interface
+- Discovery availability
+- Connection port
+- Authentication result
+- Connection latency
+- Transfer throughput
+- Network change events
+- Protocol compatibility
+- Last connection failure
+
+Diagnostic checks:
+
+- Device discovery
+- TCP connectivity
+- TLS handshake
+- Paired identity verification
+- Capability negotiation
+- Control-channel responsiveness
+- Transfer-channel responsiveness
+
+Explain common issues:
+
+- Guest Wi-Fi isolation
+- Different VLANs
+- Firewall restrictions
+- VPN routing
+- Mobile hotspot limitations
+- Changed IP address
+- Expired pairing invitation
+- Protocol incompatibility
+- Android background restrictions
+
+Do not assume devices can communicate simply because they are connected to the same Wi-Fi name.
+
+## 79. Emergency stop
+
+Provide an emergency stop control on both Android and Windows.
+
+When activated:
+
+- Stop accepting new remote commands.
+- Terminate active remote-input sessions.
+- Stop screen sharing.
+- Pause new file transfers.
+- Cancel or safely suspend eligible active operations.
+- Disable automated remote actions.
+- Revoke temporary access grants.
+
+Provide:
+
+- Resume manually
+- Disconnect all devices
+- Revoke selected device
+- Review recent remote actions
+
+Do not claim to reverse commands that have already completed.
+
+## 80. Security dashboard
+
+Display:
+
+- Device identity
+- Paired devices
+- Active authenticated connections
+- Encryption status
+- Trusted device fingerprints
+- Approved capabilities
+- Active remote sessions
+- Recent authorization requests
+- Failed pairing attempts
+- Rejected commands
+- Revoked devices
+- Backup status
+
+Use actual security state.
+
+Do not fabricate encryption indicators or security scores.
+
+## 81. Privacy settings
+
+Provide controls for:
+
+- Device discoverability
+- Notification mirroring
+- Clipboard synchronization
+- Clipboard history
+- File transfer history
+- System monitoring
+- Remote input
+- Remote commands
+- Screenshot sharing
+- Screen viewing
+- Automatic reconnection
+- Folder synchronization
+
+Allow separate privacy settings for each paired device.
+
+Do not transmit sensitive information until its associated capability is enabled.
+
+Do not include advertising or tracking SDKs.
+
+## 82. Android background execution
+
+Use supported Android execution mechanisms.
+
+Implement:
+
+- Foreground connection service where eligible
+- Active file-transfer notifications
+- WorkManager for deferrable work
+- Network change handling
+- Controlled reconnection
+- Persistent transfer state
+- Connection recovery after process recreation
+
+Avoid permanent foreground services when unnecessary.
+
+Respect Android background execution and foreground service type restrictions.
+
+Do not promise permanent uninterrupted connectivity.
+
+Handle force-stop behavior accurately.
+
+## 83. OnePlus OxygenOS compatibility
+
+Optimize and test on OnePlus Nord CE 2.
+
+Evaluate:
+
+- Battery optimization
+- Background application termination
+- App standby
+- Doze
+- Network reconnection
+- Foreground service behavior
+- Notification listener reconnection
+- Screen-off connectivity
+- Large file transfers
+- Wi-Fi switching
+
+Provide a device-specific diagnostics screen.
+
+Offer user-controlled configuration guidance.
+
+Do not automatically disable system battery protections.
+
+## 84. Optional internet relay
+
+The initial release must work without a relay.
+
+Provide an optional future relay for devices on different networks.
+
+Suggested architecture:
+
+- Authenticated signaling service
+- Device registration
+- Connection negotiation
+- Encrypted message relay
+- Relay rate limits
+- Device authorization
+- Connection auditing
+
+Use a maintained end-to-end secure transport design.
+
+The relay must not receive plaintext application commands, files, clipboard content or notification content.
+
+Do not claim end-to-end encryption until the design has been reviewed and verified.
+
+PHP/MySQL may be used for optional account management, device registration and metadata.
+
+Use an appropriate persistent connection service for real-time relay traffic rather than forcing long-lived connections through ordinary shared-hosting PHP requests.
+
+Do not expose arbitrary remote administration endpoints.
+
+## 85. Optional multi-device workspace
+
+Support future connections involving:
+
+- Android phone
+- Windows desktop
+- Windows laptop
+- Android tablet
+- Additional supported devices
+
+Allow users to select:
+
+- Primary computer
+- Primary phone
+- Preferred transfer destination
+- Default clipboard recipient
+- Notification recipients
+- Device groups
+
+Never broadcast secrets or confidential files to every connected device automatically.
+
+Require explicit destination selection or an approved routing rule.
+
+## 86. Home-screen widgets
+
+Create Android widgets for:
+
+- Connected PC status
+- Phone-to-PC quick transfer
+- PC CPU usage
+- PC memory usage
+- PC disk usage
+- Media controls
+- Find PC
+- Transfer queue
+- Developer build status
+
+Provide multiple sizes.
+
+Do not expose sensitive clipboard or notification content.
+
+Require authentication for protected remote actions.
+
+## 87. Quick Settings tiles
+
+Create supported Android Quick Settings tiles:
+
+- Connect or disconnect PC
+- Send clipboard through supported foreground flow
+- Open remote mouse
+- Open presentation controller
+- Pause notifications
+- Emergency stop
+
+Respect Android activity launch and interaction restrictions.
+
+Do not claim every tile can execute protected actions without unlocking the device.
+
+## 88. Backup and restoration
+
+Support backup of:
+
+- Device display preferences
+- Application settings
+- Transfer history where selected
+- Folder sync definitions
+- Developer workspace definitions
+- Registered command metadata
+- Themes
+- Monitoring preferences
+
+Use encrypted portable backups.
+
+Exclude private device identity keys from ordinary backups by default.
+
+After restoring to a new device:
+
+- Generate new device identity.
+- Require pairing again.
+- Revalidate authorized folders.
+- Revalidate capabilities.
+- Reconfigure platform-specific permissions.
+
+Do not silently clone a trusted device identity to another device.
+
+## 89. Android database architecture
+
+Use Room SQLite.
+
+Suggested entities:
+
+- local_device
+- paired_devices
+- device_certificates
+- device_capabilities
+- capability_permissions
+- connection_history
+- pairing_history
+- transfer_jobs
+- transfer_files
+- transfer_chunks
+- transfer_checkpoints
+- transfer_history
+- transfer_conflicts
+- clipboard_entries
+- shared_links
+- mirrored_notifications
+- notification_rules
+- remote_sessions
+- remote_commands
+- command_history
+- media_sessions
+- system_metric_samples
+- device_metric_samples
+- sync_jobs
+- sync_file_inventory
+- sync_conflicts
+- sync_history
+- developer_workspaces
+- build_tasks
+- build_history
+- diagnostic_results
+- security_events
+- backup_records
+
+Use encrypted storage for sensitive records.
+
+Store private keys through platform-appropriate secure storage.
+
+Define indexes, migrations, transactions and retention policies.
+
+## 90. Windows database architecture
+
+Use SQLite through Microsoft.Data.Sqlite or an equivalent maintained provider.
+
+Suggested entities:
+
+- paired_devices
+- trust_records
+- device_capabilities
+- capability_permissions
+- connection_history
+- transfer_jobs
+- transfer_checkpoints
+- transfer_history
+- clipboard_history
+- notification_history
+- registered_applications
+- registered_commands
+- command_execution_history
+- developer_workspaces
+- build_tasks
+- build_history
+- sync_jobs
+- sync_inventory
+- sync_conflicts
+- system_metric_history
+- settings
+- security_events
+
+Protect sensitive values using appropriate Windows encryption mechanisms.
+
+Do not store private identity keys or passwords in plaintext database columns.
+
+## 91. Complete repository structure
+
+Create a monorepo:
+
+    ApexConnect/
+    ├── android/
+    │   ├── app/
+    │   ├── build-logic/
+    │   ├── gradle/
+    │   ├── core/
+    │   │   ├── common/
+    │   │   ├── model/
+    │   │   ├── database/
+    │   │   ├── security/
+    │   │   ├── networking/
+    │   │   ├── storage/
+    │   │   └── sdk-integration/
+    │   ├── engine/
+    │   │   ├── discovery/
+    │   │   ├── pairing/
+    │   │   ├── transport/
+    │   │   ├── filetransfer/
+    │   │   ├── clipboard/
+    │   │   ├── notifications/
+    │   │   ├── media/
+    │   │   ├── remoteinput/
+    │   │   └── synchronization/
+    │   ├── feature/
+    │   │   ├── dashboard/
+    │   │   ├── devices/
+    │   │   ├── pairing/
+    │   │   ├── transfers/
+    │   │   ├── clipboard/
+    │   │   ├── notifications/
+    │   │   ├── remote/
+    │   │   ├── presentation/
+    │   │   ├── monitoring/
+    │   │   ├── developer/
+    │   │   ├── security/
+    │   │   └── settings/
+    │   ├── services/
+    │   └── widgets/
+    ├── windows/
+    │   ├── Apex.Connect.sln
+    │   ├── src/
+    │   │   ├── Apex.Connect.Desktop/
+    │   │   ├── Apex.Connect.Core/
+    │   │   ├── Apex.Connect.Protocol/
+    │   │   ├── Apex.Connect.Transport/
+    │   │   ├── Apex.Connect.Security/
+    │   │   ├── Apex.Connect.Discovery/
+    │   │   ├── Apex.Connect.Storage/
+    │   │   ├── Apex.Connect.FileTransfer/
+    │   │   ├── Apex.Connect.Clipboard/
+    │   │   ├── Apex.Connect.Notifications/
+    │   │   ├── Apex.Connect.RemoteInput/
+    │   │   ├── Apex.Connect.Media/
+    │   │   ├── Apex.Connect.Monitoring/
+    │   │   ├── Apex.Connect.Commands/
+    │   │   ├── Apex.Connect.Sync/
+    │   │   └── Apex.Connect.Developer/
+    │   ├── tests/
+    │   └── installer/
+    ├── protocol/
+    │   ├── schemas/
+    │   ├── capabilities/
+    │   ├── examples/
+    │   ├── test-vectors/
+    │   └── specification/
+    ├── backend-optional/
+    ├── integration-tests/
+    ├── security-tests/
+    ├── benchmarks/
+    ├── docs/
+    └── .github/workflows/
+
+Implement practical module boundaries.
+
+Do not create empty projects merely to match this structure.
+
+## 92. Professional design system
+
+Maintain consistent Android and Windows visual identity.
+
+Default palette:
+
+- Background: #080C14
+- Surface: #0F172A
+- Elevated surface: #111827
+- Secondary surface: #1E293B
+- Primary accent: #00D9FF
+- Secondary accent: #7C3AED
+- Connected: #22C55E
+- Warning: #F59E0B
+- Disconnected: #EF4444
+- Primary text: #F8FAFC
+- Secondary text: #94A3B8
+- Border: #243244
+
+Typography:
+
+- Inter or Roboto for Android
+- Segoe UI for Windows
+- JetBrains Mono for developer information
+
+Themes:
+
+- Apex Cyber Blue
+- Midnight AMOLED
+- Matrix Green
+- VS Code Dark
+- Professional Navy
+- Dracula
+- Nord
+- Tokyo Night
+- Minimal White
+- System theme
+- Custom theme
+
+Support accessibility, keyboard navigation, large text and reduced motion.
+
+## 93. Required Android screens
+
+Implement progressively:
+
+1. Splash
+2. Onboarding
+3. Dashboard
+4. Nearby devices
+5. Paired devices
+6. Device details
+7. QR pairing scanner
+8. Pairing verification
+9. Manual connection
+10. Capability permissions
+11. Send files
+12. Receive files
+13. Folder selection
+14. Transfer queue
+15. Transfer details
+16. Transfer history
+17. Conflict resolution
+18. Clipboard
+19. Clipboard history
+20. Send text
+21. Send link
+22. Link inbox
+23. Notifications
+24. Notification filtering
+25. Remote touchpad
+26. Remote keyboard
+27. Shortcut controller
+28. Media controls
+29. Presentation controls
+30. Presentation timer
+31. PC monitoring
+32. Hardware information
+33. Storage monitoring
+34. Process viewer
+35. Service monitor
+36. Find device
+37. Screenshot transfer
+38. Optional screen viewing
+39. Remote commands
+40. Developer workspaces
+41. Build tasks
+42. Build history
+43. Development log viewer
+44. APK transfer manager
+45. Development URL sharing
+46. Folder synchronization
+47. Sync job editor
+48. Sync history
+49. Sync conflicts
+50. Apex integrations
+51. Security dashboard
+52. Security history
+53. Emergency controls
+54. Network diagnostics
+55. Battery diagnostics
+56. Backup and restore
+57. Themes
+58. Privacy settings
+59. General settings
+60. About application
+
+## 94. Required Windows screens
+
+Implement progressively:
+
+1. Welcome and setup
+2. Device identity
+3. Pairing dashboard
+4. QR pairing
+5. Pairing verification
+6. Main dashboard
+7. Connected devices
+8. Device details
+9. Capability settings
+10. Send files
+11. Receive files
+12. Transfer queue
+13. Transfer history
+14. Clipboard manager
+15. Notification center
+16. Media control
+17. Remote session manager
+18. Presentation settings
+19. System monitor
+20. Hardware information
+21. Storage monitor
+22. Process monitor
+23. Service monitor
+24. Registered applications
+25. Registered commands
+26. Command history
+27. Developer workspaces
+28. Build task configuration
+29. Build output
+30. Folder synchronization
+31. Synchronization conflicts
+32. Security dashboard
+33. Network diagnostics
+34. Firewall setup
+35. Tray settings
+36. Startup settings
+37. Backup and restore
+38. Themes
+39. General settings
+40. About application
+
+Do not implement nonfunctional placeholder screens.
+
+## 95. Security threat model
+
+Create a formal threat model covering:
+
+- Malicious nearby device
+- Forged discovery messages
+- Pairing impersonation
+- Man-in-the-middle attack
+- Stolen device identity
+- Replay attacks
+- Unauthorized remote commands
+- Unauthorized keyboard input
+- Clipboard secret leakage
+- Notification data leakage
+- File path traversal
+- Malicious filenames
+- File-transfer tampering
+- Resource exhaustion
+- Unauthorized folder synchronization
+- Accidental deletion
+- Malicious received executable
+- Command injection
+- Remote privilege escalation
+- Compromised trusted device
+- Windows session switching
+- Unauthorized screen capture
+- Trust revocation failure
+- Unsafe protocol downgrade
+
+For each threat document:
+
+- Protected asset
+- Trust boundary
+- Attack scenario
+- Impact
+- Mitigation
+- Residual risk
+- Verification test
+
+Do not claim that encryption alone prevents misuse by an already compromised trusted device.
+
+## 96. Testing requirements
+
+Implement automated tests for both platforms.
+
+### Protocol tests
+
+- Message serialization
+- Message schema validation
+- Protocol version negotiation
+- Request correlation
+- Invalid message types
+- Oversized messages
+- Cross-language compatibility
+
+### Security tests
+
+- Invalid pairing attempts
+- Expired pairing invitations
+- Wrong device identity
+- Unexpected certificate changes
+- Unauthorized capabilities
+- Revoked device access
+- Replayed requests
+- Malicious file paths
+- Invalid transfer manifests
+- Command injection attempts
+- Clipboard redaction
+- Protected remote input
+- Emergency stop
+
+### File transfer tests
+
+- Small files
+- Large files
+- Multiple files
+- Folder transfers
+- Network interruption
+- Pause and resume
+- Source modification during transfer
+- Checksum mismatch
+- Insufficient storage
+- Filename conflicts
+- Android permission revocation
+
+### Integration tests
+
+- Android-to-Windows transfer
+- Windows-to-Android transfer
+- Discovery on local Wi-Fi
+- Manual connection
+- Hotspot connectivity
+- Notification mirroring
+- Clipboard loop prevention
+- Media session control
+- Remote mouse
+- Presentation controller
+- System monitoring
+- Folder synchronization
+- Approved development build
+
+Use synthetic data and test devices.
+
+Do not test destructive operations against real production projects.
+
+## 97. Performance requirements
+
+Optimize for OnePlus Nord CE 2 and typical Windows development computers.
+
+Measure:
+
+- Discovery time
+- Pairing duration
+- Connection establishment
+- Reconnection duration
+- File-transfer throughput
+- Transfer memory usage
+- Remote input latency
+- Notification delivery latency
+- Clipboard synchronization latency
+- System monitoring overhead
+- Android battery consumption
+- Windows idle CPU usage
+- Windows memory usage
+
+Use bounded buffers.
+
+Separate control traffic from bulk transfer traffic.
+
+Avoid excessive polling.
+
+Use actual benchmark results rather than unsupported performance promises.
+
+## 98. Windows installer and distribution
+
+Provide:
+
+- Self-contained or framework-dependent Windows build
+- Portable application build where practical
+- Signed installer configuration
+- Uninstallation support
+- Optional per-user installation
+- Optional startup registration
+- Application update configuration
+
+Evaluate:
+
+- MSIX
+- Inno Setup
+- WiX Toolset
+
+Choose based on actual application requirements.
+
+Do not disable Windows security warnings.
+
+Use signed release artifacts where appropriate.
+
+Require user approval before applying updates.
+
+## 99. Continuous integration
+
+Create GitHub Actions workflows for:
+
+- Android Gradle builds
+- Android unit tests
+- Android lint
+- Windows .NET builds
+- Windows unit tests
+- Protocol compatibility tests
+- Dependency security scanning
+- Secret scanning
+- Static analysis
+- Android APK generation
+- Android AAB generation
+- Windows executable publishing
+- Windows installer generation
+- Release checksums
+- Software Bill of Materials
+
+Protect signing credentials.
+
+Separate debug and production releases.
+
+Do not automatically publish production builds without approval.
+
+## 100. Implementation roadmap
+
+### Phase 0 – Architecture and protocol
+
+- Inspect Apex Core SDK.
+- Establish Android and Windows repositories.
+- Define shared protocol.
+- Define device identity.
+- Define pairing architecture.
+- Define capability authorization.
+- Create threat model.
+- Create protocol interoperability tests.
+
+### Phase 1 – Core connectivity
+
+- Android dashboard
+- Windows dashboard
+- Local network discovery
+- Manual connection
+- QR pairing
+- Mutual device authentication
+- Secure transport
+- Device management
+- Connection diagnostics
+
+### Phase 2 – File transfer
+
+- Android-to-PC transfer
+- PC-to-Android transfer
+- Multiple files
+- Folder transfer
+- Transfer progress
+- Transfer queue
+- Integrity verification
+- Interrupted transfer recovery
+
+### Phase 3 – Cross-device communication
+
+- Text sharing
+- Link sharing
+- Manual clipboard transfer
+- Supported clipboard synchronization
+- Android notification mirroring
+- Windows notification center
+
+### Phase 4 – Remote controls
+
+- Remote mouse
+- Remote keyboard
+- Remote shortcuts
+- Media controls
+- Presentation controller
+- Find device
+- Emergency stop
+
+### Phase 5 – System monitoring
+
+- Windows CPU and RAM metrics
+- Disk monitoring
+- Network monitoring
+- Phone battery monitoring
+- Performance charts
+- Authorized process and service inspection
+
+### Phase 6 – Developer workstation
+
+- Project transfer
+- Shared workspaces
+- Development URL sharing
+- Approved Windows application launching
+- Approved build tasks
+- Build log streaming
+- APK transfer workflow
+
+### Phase 7 – Folder synchronization
+
+- Authorized sync jobs
+- File inventories
+- Incremental synchronization
+- Conflict detection
+- Safe deletion policies
+- Recovery and history
+
+### Phase 8 – Apex ecosystem integration
+
+- Apex Core SDK IPC
+- Apex Automate
+- Apex DevKit
+- Apex File Explorer
+- Apex Gallery
+- Apex Planner
+- Apex Vault
+- Apex Launcher
+- Apex Control Center
+
+### Phase 9 – Professional features
+
+- Windows tray application
+- Android widgets
+- Quick Settings tiles
+- Encrypted backup
+- Windows installer
+- Advanced privacy controls
+
+### Phase 10 – Advanced optional functionality
+
+- Approved screenshot transfer
+- Remote screen viewing
+- Wake-on-LAN
+- Multi-device workspaces
+- Optional encrypted relay
+
+### Phase 11 – Production release
+
+- Security review
+- Physical-device testing
+- Windows compatibility testing
+- Performance benchmarking
+- Accessibility testing
+- Protocol documentation
+- Installer signing
+- Android release signing
+
+Build and test both applications after every phase.
+
+## 101. Mandatory development rules
+
+1. Build real Android and Windows applications.
+2. Maintain a shared versioned protocol.
+3. Keep core functionality local-network based.
+4. Do not require a cloud account.
+5. Do not require paid infrastructure.
+6. Do not implement custom cryptographic primitives.
+7. Authenticate paired device identities.
+8. Encrypt all application traffic.
+9. Enforce capability-based authorization.
+10. Do not trust devices based solely on IP addresses.
+11. Require explicit approval for remote input.
+12. Never implement keylogging.
+13. Never implement covert screen capture.
+14. Never bypass Windows UAC.
+15. Never expose arbitrary remote shell execution.
+16. Never silently install APKs or Windows executables.
+17. Never disable Windows Firewall.
+18. Respect Android clipboard restrictions.
+19. Respect Android notification privacy.
+20. Respect Android scoped storage.
+21. Respect Android background execution restrictions.
+22. Verify file-transfer integrity.
+23. Support resumable transfers.
+24. Prevent path traversal.
+25. Protect user data during synchronization.
+26. Never synchronize secrets automatically.
+27. Use actual device monitoring data.
+28. Never fabricate connection status.
+29. Never fabricate media session metadata.
+30. Do not silently grant all capabilities after pairing.
+31. Provide an emergency stop on both devices.
+32. Preserve existing user data.
+33. Validate imported configurations.
+34. Provide real automated tests.
+35. Document platform limitations.
+36. Do not release unfinished placeholder functionality.
+37. Maintain Kotlin and C# protocol compatibility.
+38. Perform independent security review before production use.
+
+## 102. Expected deliverables
+
+Generate:
+
+- Complete Android Studio project
+- Complete Visual Studio solution
+- Kotlin Android application
+- C# WPF Windows application
+- Shared protocol specification
+- JSON schemas
+- Protocol test vectors
+- Device discovery engine
+- Secure pairing engine
+- Encrypted transport
+- Device trust manager
+- Capability authorization framework
+- File-transfer engine
+- Folder synchronization engine
+- Clipboard integration
+- Notification mirroring
+- Remote mouse and keyboard
+- Media controls
+- Presentation controller
+- Windows system monitoring
+- Developer workspace manager
+- Build task integration
+- Windows system tray application
+- Android widgets
+- Apex Core SDK integration
+- Apex Automate integration
+- Optional relay architecture
+- Android Room migrations
+- Windows SQLite migrations
+- Unit tests
+- Security tests
+- Cross-platform integration tests
+- Performance benchmarks
+- GitHub Actions workflows
+- Android APK and AAB build configuration
+- Windows executable publishing configuration
+- Windows installer configuration
+- README
+- Architecture documentation
+- Protocol documentation
+- Security threat model
+- Pairing documentation
+- Firewall configuration guide
+- Troubleshooting guide
+- Privacy documentation
+
+## 103. Required initial planning output
+
+Before implementation, generate:
+
+1. Complete system architecture.
+2. Android architecture.
+3. Windows architecture.
+4. Apex Core SDK dependency assessment.
+5. Shared protocol specification.
+6. Transport protocol selection.
+7. Device identity architecture.
+8. Cryptographic pairing architecture.
+9. Trust management architecture.
+10. Capability authorization model.
+11. Connection state machine.
+12. Device discovery architecture.
+13. File-transfer protocol.
+14. Transfer recovery strategy.
+15. Clipboard synchronization architecture.
+16. Notification mirroring architecture.
+17. Remote input security architecture.
+18. Media control compatibility matrix.
+19. Presentation control strategy.
+20. Windows system monitoring architecture.
+21. Folder synchronization algorithm.
+22. Developer command authorization model.
+23. Android database ER diagram.
+24. Windows database ER diagram.
+25. Android permission matrix.
+26. Windows privilege matrix.
+27. Windows Firewall configuration strategy.
+28. Android background execution strategy.
+29. Security threat model.
+30. Navigation graphs.
+31. Cross-platform testing strategy.
+32. Performance benchmarking strategy.
+33. Dependency compatibility assessment.
+34. Development roadmap.
+35. Acceptance criteria for every phase.
+
+After completing the architecture, implement Phase 0 and Phase 1.
+
+Build both Android and Windows projects.
+
+Run available automated tests.
+
+Demonstrate actual authenticated communication between independently running Android and Windows applications.
+
+Report:
+
+- Files created
+- Files modified
+- Dependencies selected
+- SDK modules reused
+- Protocol version
+- Build results
+- Test results
+- Working functionality
+- Security decisions
+- Known limitations
+- Remaining tasks
+
+Maintain a persistent implementation checklist.
+
+Do not attempt to generate the entire ecosystem simultaneously.
+
+The final result must be a secure, reliable, local-first Android and Windows connectivity platform capable of replacing common everyday phone-to-PC integration workflows while providing advanced software development and Apex ecosystem capabilities.

@@ -1,0 +1,158 @@
+{
+  "protocolVersion": 1,
+  "defaultPolicy": "DENY",
+  "capabilities": [
+    {
+      "id": "device.info.read",
+      "displayName": "Device Information",
+      "category": "Core",
+      "defaultGrantedOnPair": true,
+      "requiresExplicitApproval": false,
+      "riskLevel": "LOW"
+    },
+    {
+      "id": "device.battery.read",
+      "displayName": "Battery & Health",
+      "category": "Core",
+      "defaultGrantedOnPair": true,
+      "requiresExplicitApproval": false,
+      "riskLevel": "LOW"
+    },
+    {
+      "id": "device.find",
+      "displayName": "Find Device Alert",
+      "category": "Core",
+      "defaultGrantedOnPair": false,
+      "requiresExplicitApproval": true,
+      "riskLevel": "LOW"
+    },
+    {
+      "id": "file.send",
+      "displayName": "Send Files",
+      "category": "Transfers",
+      "defaultGrantedOnPair": false,
+      "requiresExplicitApproval": true,
+      "riskLevel": "MEDIUM"
+    },
+    {
+      "id": "file.receive",
+      "displayName": "Receive Files",
+      "category": "Transfers",
+      "defaultGrantedOnPair": false,
+      "requiresExplicitApproval": true,
+      "riskLevel": "MEDIUM"
+    },
+    {
+      "id": "folder.sync",
+      "displayName": "Folder Synchronization",
+      "category": "Transfers",
+      "defaultGrantedOnPair": false,
+      "requiresExplicitApproval": true,
+      "riskLevel": "HIGH"
+    },
+    {
+      "id": "clipboard.read",
+      "displayName": "Read Clipboard",
+      "category": "Communication",
+      "defaultGrantedOnPair": false,
+      "requiresExplicitApproval": true,
+      "riskLevel": "HIGH"
+    },
+    {
+      "id": "clipboard.write",
+      "displayName": "Write Clipboard",
+      "category": "Communication",
+      "defaultGrantedOnPair": false,
+      "requiresExplicitApproval": true,
+      "riskLevel": "MEDIUM"
+    },
+    {
+      "id": "notification.mirror",
+      "displayName": "Notification Mirroring",
+      "category": "Communication",
+      "defaultGrantedOnPair": false,
+      "requiresExplicitApproval": true,
+      "riskLevel": "HIGH"
+    },
+    {
+      "id": "notification.dismiss",
+      "displayName": "Dismiss Notifications",
+      "category": "Communication",
+      "defaultGrantedOnPair": false,
+      "requiresExplicitApproval": true,
+      "riskLevel": "MEDIUM"
+    },
+    {
+      "id": "media.control",
+      "displayName": "Remote Media Control",
+      "category": "Remote",
+      "defaultGrantedOnPair": false,
+      "requiresExplicitApproval": true,
+      "riskLevel": "LOW"
+    },
+    {
+      "id": "remote.input",
+      "displayName": "Remote Mouse & Keyboard",
+      "category": "Remote",
+      "defaultGrantedOnPair": false,
+      "requiresExplicitApproval": true,
+      "riskLevel": "CRITICAL"
+    },
+    {
+      "id": "presentation.control",
+      "displayName": "Presentation Controller",
+      "category": "Remote",
+      "defaultGrantedOnPair": false,
+      "requiresExplicitApproval": true,
+      "riskLevel": "MEDIUM"
+    },
+    {
+      "id": "system.metrics.read",
+      "displayName": "PC System Metrics",
+      "category": "Monitoring",
+      "defaultGrantedOnPair": false,
+      "requiresExplicitApproval": true,
+      "riskLevel": "LOW"
+    },
+    {
+      "id": "system.processes.read",
+      "displayName": "Process Inspection (Read-Only)",
+      "category": "Monitoring",
+      "defaultGrantedOnPair": false,
+      "requiresExplicitApproval": true,
+      "riskLevel": "MEDIUM"
+    },
+    {
+      "id": "system.command.invoke",
+      "displayName": "Allowlisted Commands",
+      "category": "Developer",
+      "defaultGrantedOnPair": false,
+      "requiresExplicitApproval": true,
+      "riskLevel": "CRITICAL"
+    },
+    {
+      "id": "screenshot.request",
+      "displayName": "Approved Screenshot Sharing",
+      "category": "Remote",
+      "defaultGrantedOnPair": false,
+      "requiresExplicitApproval": true,
+      "riskLevel": "HIGH"
+    },
+    {
+      "id": "developer.workspace.open",
+      "displayName": "Developer Workspace & Builds",
+      "category": "Developer",
+      "defaultGrantedOnPair": false,
+      "requiresExplicitApproval": true,
+      "riskLevel": "HIGH"
+    },
+    {
+      "id": "backup.transfer",
+      "displayName": "Encrypted Backup Transfer",
+      "category": "Transfers",
+      "defaultGrantedOnPair": false,
+      "requiresExplicitApproval": true,
+      "riskLevel": "HIGH"
+    }
+  ]
+}
