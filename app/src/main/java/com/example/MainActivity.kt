@@ -13,22 +13,31 @@ import com.example.ui.ApexConnectViewModel
 
 class MainActivity : ComponentActivity() {
     private val viewModel: ApexConnectViewModel by viewModels()
+    private val requestedTabState = androidx.compose.runtime.mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        handleIncomingShareIntent(intent)
+        handleIncomingIntent(intent)
         setContent {
-            ApexConnectApp(viewModel = viewModel)
+            ApexConnectApp(
+                viewModel = viewModel,
+                requestedTab = requestedTabState.value,
+                onTabRequestHandled = { requestedTabState.value = null }
+            )
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleIncomingShareIntent(intent)
+        handleIncomingIntent(intent)
     }
 
-    private fun handleIncomingShareIntent(intent: Intent?) {
+    private fun handleIncomingIntent(intent: Intent?) {
+        val tab = intent?.getStringExtra(EXTRA_START_TAB)
+        if (!tab.isNullOrBlank()) {
+            requestedTabState.value = tab
+        }
         if (intent?.action != Intent.ACTION_SEND) return
         if (intent.type == "text/plain") {
             intent.getStringExtra(Intent.EXTRA_TEXT)?.let { shared ->
@@ -45,5 +54,9 @@ class MainActivity : ComponentActivity() {
                 viewModel.stageFileFromUri(uri)
             }
         }
+    }
+
+    companion object {
+        const val EXTRA_START_TAB = "com.example.EXTRA_START_TAB"
     }
 }

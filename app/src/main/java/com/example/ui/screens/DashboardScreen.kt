@@ -74,6 +74,7 @@ fun DashboardScreen(
     onNavigateDevices: () -> Unit,
     onNavigateTransfers: () -> Unit,
     onNavigateRemote: () -> Unit,
+    onNavigateDeveloper: () -> Unit,
     onNavigateSecurity: () -> Unit,
     onRefreshLan: () -> Unit,
     onPickFileToSend: () -> Unit,
@@ -325,12 +326,34 @@ fun DashboardScreen(
                     QuickActionTile(
                         modifier = Modifier
                             .weight(1f)
+                            .testTag("quick_dev_workspace"),
+                        icon = Icons.Filled.Terminal,
+                        label = "Dev Studio",
+                        subtitle = "${state.workspaces.size} workspaces",
+                        accent = MaterialTheme.colorScheme.primary,
+                        onClick = onNavigateDeveloper
+                    )
+                    QuickActionTile(
+                        modifier = Modifier
+                            .weight(1f)
                             .testTag("quick_find_pc"),
                         icon = Icons.Filled.NotificationsActive,
                         label = "Find PC",
                         subtitle = "Audible alert",
-                        accent = MaterialTheme.colorScheme.primary,
+                        accent = MaterialTheme.colorScheme.secondary,
                         onClick = onFindPc
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    QuickActionTile(
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("quick_folder_sync"),
+                        icon = Icons.Filled.FolderOpen,
+                        label = "Folder Sync",
+                        subtitle = "${state.syncJobs.size} jobs • safe",
+                        accent = ApexConnected,
+                        onClick = onNavigateTransfers
                     )
                     QuickActionTile(
                         modifier = Modifier
@@ -339,7 +362,7 @@ fun DashboardScreen(
                         icon = Icons.Filled.Shield,
                         label = "Security & Diag",
                         subtitle = "Audit & probes",
-                        accent = MaterialTheme.colorScheme.secondary,
+                        accent = ApexWarning,
                         onClick = onNavigateSecurity
                     )
                 }

@@ -450,7 +450,7 @@ private fun ManualPairingDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "IP addresses alone are never trusted. Enter the SHA-256 identity fingerprint displayed in Apex Connect Desktop.",
+                    text = "Enter your Windows PC's LAN IP address. Apex Connect fetches the PC's signed ECDSA key live and displays a matching 6-digit SAS code on both screens.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -480,8 +480,8 @@ private fun ManualPairingDialog(
                 OutlinedTextField(
                     value = fingerprint,
                     onValueChange = { fingerprint = it },
-                    label = { Text("Peer Identity Fingerprint (SHA-256)") },
-                    placeholder = { Text("A1:B2:C3:D4:...") },
+                    label = { Text("Optional Pre-Pin Fingerprint (SHA-256)") },
+                    placeholder = { Text("Leave blank to verify live via 6-digit SAS") },
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth().testTag("manual_fingerprint_input")
                 )
@@ -494,7 +494,7 @@ private fun ManualPairingDialog(
                 },
                 modifier = Modifier.testTag("manual_pair_continue_button")
             ) {
-                Text("Verify SAS Code")
+                Text("Connect & Verify SAS")
             }
         },
         dismissButton = {

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Fingerprint
@@ -32,7 +33,9 @@ import androidx.compose.material.icons.outlined.Gamepad
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -42,6 +45,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +64,7 @@ import com.example.ui.components.ApexSurfaceCard
 import com.example.ui.components.FingerprintCodeBox
 import com.example.ui.components.StatusPill
 import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.DeveloperWorkstationScreen
 import com.example.ui.screens.DevicesAndPairingScreen
 import com.example.ui.screens.RemoteAndMonitorScreen
 import com.example.ui.screens.SecurityAndSettingsScreen
@@ -79,17 +85,58 @@ enum class ApexDestination(
     SECURITY("security", "Security", Icons.Filled.Security, Icons.Outlined.Security)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ApexConnectApp(viewModel: ApexConnectViewModel) {
+fun ApexConnectApp(
+    viewModel: ApexConnectViewModel,
+    requestedTab: String? = null,
+    onTabRequestHandled: () -> Unit = {}
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var currentDestination by remember { mutableStateOf(ApexDestination.DASHBOARD) }
+    var showDeveloperStudio by remember { mutableStateOf(false) }
+
+    LaunchedEffect(requestedTab) {
+        when (requestedTab?.lowercase()) {
+            "dashboard" -> {
+                showDeveloperStudio = false
+                currentDestination = ApexDestination.DASHBOARD
+                onTabRequestHandled()
+            }
+            "devices" -> {
+                showDeveloperStudio = false
+                currentDestination = ApexDestination.DEVICES
+                onTabRequestHandled()
+            }
+            "transfers" -> {
+                showDeveloperStudio = false
+                currentDestination = ApexDestination.TRANSFERS
+                onTabRequestHandled()
+            }
+            "remote" -> {
+                showDeveloperStudio = false
+                currentDestination = ApexDestination.REMOTE
+                onTabRequestHandled()
+            }
+            "security" -> {
+                showDeveloperStudio = false
+                currentDestination = ApexDestination.SECURITY
+                onTabRequestHandled()
+            }
+            "developer" -> {
+                showDeveloperStudio = true
+                onTabRequestHandled()
+            }
+        }
+    }
 
     val safFilePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
             viewModel.stageFileFromUri(uri)
+            showDeveloperStudio = false
             currentDestination = ApexDestination.TRANSFERS
         }
     }
@@ -109,10 +156,10 @@ fun ApexConnectApp(viewModel: ApexConnectViewModel) {
             return@ApexConnectTheme
         }
 
-        if (currentDestination != ApexDestination.DASHBOARD) {
-            BackHandler {
-                currentDestination = ApexDestination.DASHBOARD
-            }
+        if (showDeveloperStudio) {
+            BackHandler { showDeveloperStudio = false }
+        } else if (currentDestination != ApexDestination.DASHBOARD) {
+            BackHandler { currentDestination = ApexDestination.DASHBOARD }
         }
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -122,8 +169,29 @@ fun ApexConnectApp(viewModel: ApexConnectViewModel) {
                 contentWindowInsets = WindowInsets.safeDrawing,
                 containerColor = MaterialTheme.colorScheme.background,
                 snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                topBar = {
+                    if (showDeveloperStudio) {
+                        TopAppBar(
+                            title = { Text("Developer Workstation") },
+                            navigationIcon = {
+                                IconButton(
+                                    onClick = { showDeveloperStudio = false },
+                                    modifier = Modifier.testTag("dev_studio_back_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Back to dashboard"
+                                    )
+                                }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = MaterialTheme.colorScheme.surface
+                            )
+                        )
+                    }
+                },
                 bottomBar = {
-                    if (!useNavRail) {
+                    if (!useNavRail && !showDeveloperStudio) {
                         NavigationBar(
                             containerColor = MaterialTheme.colorScheme.surface
                         ) {
@@ -151,7 +219,7 @@ fun ApexConnectApp(viewModel: ApexConnectViewModel) {
                         .fillMaxSize()
                         .padding(innerPadding)
                 ) {
-                    if (useNavRail) {
+                    if (useNavRail && !showDeveloperStudio) {
                         NavigationRail(
                             modifier = Modifier.fillMaxHeight(),
                             containerColor = MaterialTheme.colorScheme.surface
@@ -175,8 +243,7 @@ fun ApexConnectApp(viewModel: ApexConnectViewModel) {
                     }
 
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize(),
+                        modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.TopCenter
                     ) {
                         Box(
@@ -184,76 +251,96 @@ fun ApexConnectApp(viewModel: ApexConnectViewModel) {
                                 .fillMaxSize()
                                 .widthIn(max = 860.dp)
                         ) {
-                            when (currentDestination) {
-                                ApexDestination.DASHBOARD -> DashboardScreen(
+                            if (showDeveloperStudio) {
+                                DeveloperWorkstationScreen(
                                     state = state,
-                                    onNavigateDevices = { currentDestination = ApexDestination.DEVICES },
-                                    onNavigateTransfers = { currentDestination = ApexDestination.TRANSFERS },
-                                    onNavigateRemote = { currentDestination = ApexDestination.REMOTE },
-                                    onNavigateSecurity = { currentDestination = ApexDestination.SECURITY },
-                                    onRefreshLan = viewModel::refreshTelemetryAndLan,
-                                    onPickFileToSend = { safFilePicker.launch(arrayOf("*/*")) },
-                                    onSendClipboardNow = viewModel::sendCurrentAndroidClipboard,
-                                    onFindPc = {
-                                        viewModel.dispatchRemoteAction(ApexCapability.DEVICE_FIND, "device.find.alert")
-                                    },
-                                    onEmergencyStop = viewModel::activateEmergencyStop,
-                                    onResumeEmergencyStop = viewModel::resumeFromEmergencyStop,
-                                    onDisconnect = viewModel::disconnectSession
-                                )
-
-                                ApexDestination.DEVICES -> DevicesAndPairingScreen(
-                                    state = state,
-                                    onRefreshDiscovery = viewModel::refreshTelemetryAndLan,
-                                    onGenerateLocalInvite = viewModel::generatePairingInvitation,
+                                    onCreateWorkspace = viewModel::createWorkspace,
+                                    onDeleteWorkspace = viewModel::deleteWorkspace,
+                                    onOpenWorkspaceOnPc = viewModel::openWorkspaceOnPc,
+                                    onRunBuildTask = viewModel::runApprovedBuildTask,
+                                    onDeleteBuildRecord = viewModel::deleteBuildRecord,
+                                    onProbeDevUrl = viewModel::probeDevServerUrl,
                                     onCopyText = viewModel::copyToClipboard,
-                                    onImportInvitation = viewModel::importPairingInvitation,
-                                    onStartManualPairing = viewModel::startManualPairing,
-                                    onPairDiscovered = viewModel::startDiscoveredPairing,
-                                    onConfirmPairing = viewModel::confirmPendingPairing,
-                                    onCancelPairing = viewModel::cancelPendingPairing,
-                                    onConnectDevice = viewModel::connectToDevice,
-                                    onDisconnect = viewModel::disconnectSession,
-                                    onToggleCapability = viewModel::toggleCapability,
-                                    onRevokeTrust = viewModel::revokeTrust,
-                                    onForgetDevice = viewModel::forgetDevice
+                                    onSendLinkToInbox = { url -> viewModel.sendClipboardText(url) }
                                 )
+                            } else {
+                                when (currentDestination) {
+                                    ApexDestination.DASHBOARD -> DashboardScreen(
+                                        state = state,
+                                        onNavigateDevices = { currentDestination = ApexDestination.DEVICES },
+                                        onNavigateTransfers = { currentDestination = ApexDestination.TRANSFERS },
+                                        onNavigateRemote = { currentDestination = ApexDestination.REMOTE },
+                                        onNavigateDeveloper = { showDeveloperStudio = true },
+                                        onNavigateSecurity = { currentDestination = ApexDestination.SECURITY },
+                                        onRefreshLan = viewModel::refreshTelemetryAndLan,
+                                        onPickFileToSend = { safFilePicker.launch(arrayOf("*/*")) },
+                                        onSendClipboardNow = viewModel::sendCurrentAndroidClipboard,
+                                        onFindPc = {
+                                            viewModel.dispatchRemoteAction(ApexCapability.DEVICE_FIND, "device.find.alert")
+                                        },
+                                        onEmergencyStop = viewModel::activateEmergencyStop,
+                                        onResumeEmergencyStop = viewModel::resumeFromEmergencyStop,
+                                        onDisconnect = viewModel::disconnectSession
+                                    )
 
-                                ApexDestination.TRANSFERS -> TransfersAndClipboardScreen(
-                                    state = state,
-                                    onPickFileToSend = { safFilePicker.launch(arrayOf("*/*")) },
-                                    onSetConflictPolicy = viewModel::setConflictPolicy,
-                                    onUpdateTransferStatus = viewModel::updateTransferStatus,
-                                    onClearCompletedTransfers = viewModel::clearCompletedTransfers,
-                                    onSendClipboardText = viewModel::sendClipboardText,
-                                    onSendCurrentAndroidClipboard = viewModel::sendCurrentAndroidClipboard,
-                                    onCopyText = viewModel::copyToClipboard,
-                                    onTogglePinClipboard = viewModel::togglePinClipboard,
-                                    onDeleteClipboard = viewModel::deleteClipboardEntry,
-                                    onClearClipboard = viewModel::clearClipboardHistory,
-                                    onDeleteLink = viewModel::deleteSharedLink
-                                )
+                                    ApexDestination.DEVICES -> DevicesAndPairingScreen(
+                                        state = state,
+                                        onRefreshDiscovery = viewModel::refreshTelemetryAndLan,
+                                        onGenerateLocalInvite = viewModel::generatePairingInvitation,
+                                        onCopyText = viewModel::copyToClipboard,
+                                        onImportInvitation = viewModel::importPairingInvitation,
+                                        onStartManualPairing = viewModel::startManualPairing,
+                                        onPairDiscovered = viewModel::startDiscoveredPairing,
+                                        onConfirmPairing = viewModel::confirmPendingPairing,
+                                        onCancelPairing = viewModel::cancelPendingPairing,
+                                        onConnectDevice = viewModel::connectToDevice,
+                                        onDisconnect = viewModel::disconnectSession,
+                                        onToggleCapability = viewModel::toggleCapability,
+                                        onRevokeTrust = viewModel::revokeTrust,
+                                        onForgetDevice = viewModel::forgetDevice
+                                    )
 
-                                ApexDestination.REMOTE -> RemoteAndMonitorScreen(
-                                    state = state,
-                                    onDispatchRemote = viewModel::dispatchRemoteAction,
-                                    onSetRemoteInputSession = viewModel::setRemoteInputSession,
-                                    onTriggerHaptic = viewModel::triggerHapticPulse
-                                )
+                                    ApexDestination.TRANSFERS -> TransfersAndClipboardScreen(
+                                        state = state,
+                                        onPickFileToSend = { safFilePicker.launch(arrayOf("*/*")) },
+                                        onSetConflictPolicy = viewModel::setConflictPolicy,
+                                        onUpdateTransferStatus = viewModel::updateTransferStatus,
+                                        onClearCompletedTransfers = viewModel::clearCompletedTransfers,
+                                        onCreateSyncJob = viewModel::createSyncJob,
+                                        onToggleSyncJob = viewModel::toggleSyncJobEnabled,
+                                        onRunDryRun = viewModel::runSyncDryRun,
+                                        onDeleteSyncJob = viewModel::deleteSyncJob,
+                                        onResolveConflict = viewModel::resolveSyncConflict,
+                                        onSendClipboardText = viewModel::sendClipboardText,
+                                        onSendCurrentAndroidClipboard = viewModel::sendCurrentAndroidClipboard,
+                                        onCopyText = viewModel::copyToClipboard,
+                                        onTogglePinClipboard = viewModel::togglePinClipboard,
+                                        onDeleteClipboard = viewModel::deleteClipboardEntry,
+                                        onClearClipboard = viewModel::clearClipboardHistory,
+                                        onDeleteLink = viewModel::deleteSharedLink
+                                    )
 
-                                ApexDestination.SECURITY -> SecurityAndSettingsScreen(
-                                    state = state,
-                                    onCopyText = viewModel::copyToClipboard,
-                                    onActivateEmergencyStop = viewModel::activateEmergencyStop,
-                                    onResumeEmergencyStop = viewModel::resumeFromEmergencyStop,
-                                    onRunDiagnostics = viewModel::runDiagnostics,
-                                    onSelectTheme = viewModel::setTheme,
-                                    onSetDiscoverable = viewModel::setDiscoverable,
-                                    onSetWifiOnly = viewModel::setWifiOnlyTransfers,
-                                    onSetClipboardHistory = viewModel::setClipboardHistoryEnabled,
-                                    onSetAutoRedact = viewModel::setAutoRedactClipboard,
-                                    onSetNotificationMirror = viewModel::setNotificationMirrorEnabled
-                                )
+                                    ApexDestination.REMOTE -> RemoteAndMonitorScreen(
+                                        state = state,
+                                        onDispatchRemote = viewModel::dispatchRemoteAction,
+                                        onSetRemoteInputSession = viewModel::setRemoteInputSession,
+                                        onTriggerHaptic = viewModel::triggerHapticPulse
+                                    )
+
+                                    ApexDestination.SECURITY -> SecurityAndSettingsScreen(
+                                        state = state,
+                                        onCopyText = viewModel::copyToClipboard,
+                                        onActivateEmergencyStop = viewModel::activateEmergencyStop,
+                                        onResumeEmergencyStop = viewModel::resumeFromEmergencyStop,
+                                        onRunDiagnostics = viewModel::runDiagnostics,
+                                        onSelectTheme = viewModel::setTheme,
+                                        onSetDiscoverable = viewModel::setDiscoverable,
+                                        onSetWifiOnly = viewModel::setWifiOnlyTransfers,
+                                        onSetClipboardHistory = viewModel::setClipboardHistoryEnabled,
+                                        onSetAutoRedact = viewModel::setAutoRedactClipboard,
+                                        onSetNotificationMirror = viewModel::setNotificationMirrorEnabled
+                                    )
+                                }
                             }
                         }
                     }
@@ -289,7 +376,7 @@ private fun OnboardingScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "Encrypted phone-to-PC integration with pinned ECDSA identity, deny-by-default capabilities, streaming SHA-256 file transfers, remote controls, and an instant Emergency Stop.",
+                    text = "Encrypted phone-to-PC integration with pinned ECDSA identity, deny-by-default capabilities, streaming SHA-256 file transfers, incremental folder sync, developer workspaces, and an instant Emergency Stop.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

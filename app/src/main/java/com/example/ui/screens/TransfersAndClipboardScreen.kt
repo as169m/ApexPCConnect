@@ -50,8 +50,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.core.database.SyncJobEntity
 import com.example.core.security.ClipboardSecurityGuard
 import com.example.core.security.DeveloperExclusionFilter
+import com.example.engine.sync.DeletionPolicy
+import com.example.engine.sync.SyncConflictStrategy
+import com.example.engine.sync.SyncDirection
+import com.example.engine.sync.SyncScheduleMode
 import com.example.ui.ApexUiState
 import com.example.ui.components.ApexSurfaceCard
 import com.example.ui.components.EmptyStatePanel
@@ -72,6 +77,11 @@ fun TransfersAndClipboardScreen(
     onSetConflictPolicy: (String) -> Unit,
     onUpdateTransferStatus: (String, String) -> Unit,
     onClearCompletedTransfers: () -> Unit,
+    onCreateSyncJob: (String, String, String, String, SyncDirection, DeletionPolicy, SyncConflictStrategy, SyncScheduleMode, Boolean, Boolean) -> Unit,
+    onToggleSyncJob: (String, Boolean) -> Unit,
+    onRunDryRun: (SyncJobEntity) -> Unit,
+    onDeleteSyncJob: (String) -> Unit,
+    onResolveConflict: (String, String) -> Unit,
     onSendClipboardText: (String, Boolean) -> Unit,
     onSendCurrentAndroidClipboard: () -> Unit,
     onCopyText: (String, String) -> Unit,
@@ -91,27 +101,40 @@ fun TransfersAndClipboardScreen(
             Tab(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
-                text = { Text("File Transfers (${state.transfers.size})") },
+                text = { Text("Files (${state.transfers.size})") },
                 modifier = Modifier.testTag("tab_transfers")
             )
             Tab(
                 selected = selectedTab == 1,
                 onClick = { selectedTab = 1 },
-                text = { Text("Clipboard & Links") },
+                text = { Text("Sync (${state.syncJobs.size})") },
+                modifier = Modifier.testTag("tab_folder_sync")
+            )
+            Tab(
+                selected = selectedTab == 2,
+                onClick = { selectedTab = 2 },
+                text = { Text("Clipboard") },
                 modifier = Modifier.testTag("tab_clipboard")
             )
         }
 
-        if (selectedTab == 0) {
-            FileTransferTab(
+        when (selectedTab) {
+            0 -> FileTransferTab(
                 state = state,
                 onPickFileToSend = onPickFileToSend,
                 onSetConflictPolicy = onSetConflictPolicy,
                 onUpdateTransferStatus = onUpdateTransferStatus,
                 onClearCompletedTransfers = onClearCompletedTransfers
             )
-        } else {
-            ClipboardAndLinksTab(
+            1 -> FolderSyncTab(
+                state = state,
+                onCreateSyncJob = onCreateSyncJob,
+                onToggleSyncJob = onToggleSyncJob,
+                onRunDryRun = onRunDryRun,
+                onDeleteSyncJob = onDeleteSyncJob,
+                onResolveConflict = onResolveConflict
+            )
+            else -> ClipboardAndLinksTab(
                 state = state,
                 onSendClipboardText = onSendClipboardText,
                 onSendCurrentAndroidClipboard = onSendCurrentAndroidClipboard,

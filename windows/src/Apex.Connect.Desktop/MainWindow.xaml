@@ -2,41 +2,219 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Apex Connect Desktop — Secure Phone &amp; PC Hub"
-        Height="680" Width="1060"
+        Height="760" Width="1160" MinHeight="640" MinWidth="960"
+        WindowStartupLocation="CenterScreen"
         Background="#080C14" Foreground="#F8FAFC">
-    <Grid Margin="20">
+    <Window.Resources>
+        <Style x:Key="NavButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#CBD5E1"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style x:Key="PrimaryButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#00D9FF"/>
+            <Setter Property="Foreground" Value="#080C14"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="14,9"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style x:Key="SecondaryButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#1E293B"/>
+            <Setter Property="Foreground" Value="#F8FAFC"/>
+            <Setter Property="BorderBrush" Value="#334155"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="18">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="240"/>
+            <ColumnDefinition Width="250"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
+        <!-- Sidebar -->
         <Border Grid.Column="0" Background="#0F172A" BorderBrush="#243244" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,0,16,0">
-            <StackPanel>
-                <TextBlock Text="APEX CONNECT" Foreground="#00D9FF" FontWeight="Bold" FontSize="13"/>
-                <TextBlock Text="Windows Companion" Foreground="#94A3B8" FontSize="12" Margin="0,2,0,18"/>
-                <TextBlock Text="• Dashboard" Foreground="#F8FAFC" Margin="0,6"/>
-                <TextBlock Text="• Paired Devices" Foreground="#94A3B8" Margin="0,6"/>
-                <TextBlock Text="• File Transfers" Foreground="#94A3B8" Margin="0,6"/>
-                <TextBlock Text="• Clipboard &amp; Links" Foreground="#94A3B8" Margin="0,6"/>
-                <TextBlock Text="• Notification Center" Foreground="#94A3B8" Margin="0,6"/>
-                <TextBlock Text="• Remote Sessions" Foreground="#94A3B8" Margin="0,6"/>
-                <TextBlock Text="• System Monitor" Foreground="#94A3B8" Margin="0,6"/>
-                <TextBlock Text="• Developer Workspace" Foreground="#94A3B8" Margin="0,6"/>
-                <TextBlock Text="• Security &amp; Firewall" Foreground="#94A3B8" Margin="0,6"/>
-                <Button x:Name="EmergencyStopButton" Content="EMERGENCY STOP" Background="#EF4444" Foreground="White" FontWeight="Bold" Margin="0,24,0,0" Padding="10,8" Click="OnEmergencyStopClick"/>
-            </StackPanel>
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Text="APEX CONNECT" Foreground="#00D9FF" FontWeight="Bold" FontSize="15"/>
+                    <TextBlock Text="Windows Companion • Protocol v1" Foreground="#94A3B8" FontSize="11" Margin="0,2,0,14"/>
+
+                    <Border Background="#131F33" BorderBrush="#243244" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock x:Name="SidebarPeerStatus" Text="No Phone Connected" Foreground="#F59E0B" FontWeight="Bold" FontSize="12"/>
+                            <TextBlock x:Name="SidebarNetworkStatus" Text="TCP 51420 • UDP 51422" Foreground="#94A3B8" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Button x:Name="NavDashboardBtn" Content="Dashboard &amp; Pairing" Style="{StaticResource NavButtonStyle}" Background="#1E293B" Foreground="#00D9FF" Click="OnNavClick" Tag="Dashboard"/>
+                    <Button x:Name="NavDevicesBtn" Content="Paired Devices &amp; Permissions" Style="{StaticResource NavButtonStyle}" Click="OnNavClick" Tag="Devices"/>
+                    <Button x:Name="NavFilesBtn" Content="Files &amp; Folder Sync" Style="{StaticResource NavButtonStyle}" Click="OnNavClick" Tag="Files"/>
+                    <Button x:Name="NavClipboardBtn" Content="Clipboard &amp; Links" Style="{StaticResource NavButtonStyle}" Click="OnNavClick" Tag="Clipboard"/>
+                    <Button x:Name="NavDeveloperBtn" Content="Developer Workstation" Style="{StaticResource NavButtonStyle}" Click="OnNavClick" Tag="Developer"/>
+                    <Button x:Name="NavSecurityBtn" Content="System Monitor &amp; Security" Style="{StaticResource NavButtonStyle}" Click="OnNavClick" Tag="Security"/>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Bottom" VerticalAlignment="Bottom">
+                    <Button x:Name="EmergencyStopButton" Content="EMERGENCY STOP" Background="#EF4444" Foreground="White" FontWeight="Bold" Padding="12,11" BorderThickness="0" Cursor="Hand" Click="OnEmergencyStopClick"/>
+                    <TextBlock x:Name="StatusFooterText" Text="Local-first • Zero Cloud" Foreground="#64748B" FontSize="11" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+                </StackPanel>
+            </DockPanel>
         </Border>
 
-        <Border Grid.Column="1" Background="#0F172A" BorderBrush="#243244" BorderThickness="1" CornerRadius="14" Padding="24">
-            <StackPanel>
-                <TextBlock Text="Local-First Workstation Host (Protocol v1)" FontSize="22" FontWeight="Bold" Foreground="#F8FAFC"/>
-                <TextBlock x:Name="HostStatusText" Text="Listening on TCP 51420 (Private LAN only • Zero Cloud)" Foreground="#22C55E" Margin="0,6,0,18"/>
-                <TextBlock Text="SHA-256 Device Identity Fingerprint" Foreground="#94A3B8" FontSize="12"/>
-                <TextBox x:Name="FingerprintBox" IsReadOnly="True" Background="#1E293B" Foreground="#00D9FF" BorderBrush="#243244" Padding="10" Margin="0,4,0,16" FontFamily="Consolas"/>
-                <TextBlock Text="Short-Lived Pairing Invitation (180s TTL — Paste in Android App)" Foreground="#94A3B8" FontSize="12"/>
-                <TextBox x:Name="InvitePayloadBox" IsReadOnly="True" TextWrapping="Wrap" Height="110" Background="#1E293B" Foreground="#F8FAFC" BorderBrush="#243244" Padding="10" Margin="0,4,0,16" FontFamily="Consolas"/>
-                <Button Content="Refresh 180s Pairing Invitation" Background="#00D9FF" Foreground="#080C14" FontWeight="Bold" Padding="14,10" HorizontalAlignment="Left" Click="OnRefreshInviteClick"/>
-            </StackPanel>
+        <!-- Main Workspace Container -->
+        <Border Grid.Column="1" Background="#0F172A" BorderBrush="#243244" BorderThickness="1" CornerRadius="14" Padding="22">
+            <Grid>
+                <!-- PANEL 1: DASHBOARD & PAIRING -->
+                <ScrollViewer x:Name="DashboardPanel" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="Local Workstation Host" FontSize="22" FontWeight="Bold" Foreground="#F8FAFC"/>
+                        <TextBlock x:Name="HostStatusText" Text="Starting TCP 51420 &amp; LAN UDP Discovery 51422..." Foreground="#22C55E" Margin="0,4,0,16"/>
+
+                        <!-- Incoming Pairing SAS Approval Banner (Visible whenever phone requests pairing) -->
+                        <Border x:Name="IncomingPairingCard" Visibility="Collapsed" Background="#172554" BorderBrush="#00D9FF" BorderThickness="2" CornerRadius="12" Padding="16" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="INCOMING PAIRING REQUEST — VERIFY 6-DIGIT SAS CODE" Foreground="#00D9FF" FontWeight="Bold" FontSize="12"/>
+                                <TextBlock x:Name="IncomingPairingPeerText" Text="Android Phone" FontSize="17" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,4,0,6"/>
+                                <TextBlock x:Name="IncomingPairingSasText" Text="000-000" FontSize="32" FontWeight="Bold" FontFamily="Consolas" Foreground="#22C55E" Margin="0,2,0,8"/>
+                                <TextBlock Text="Confirm that this 6-digit code matches the code shown on your Android phone screen before approving." Foreground="#CBD5E1" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Codes Match • Approve &amp; Pair" Style="{StaticResource PrimaryButtonStyle}" Click="OnApprovePairingClick" Margin="0,0,10,0"/>
+                                    <Button Content="Reject" Style="{StaticResource SecondaryButtonStyle}" Click="OnRejectPairingClick"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Active Session Card -->
+                        <Border Background="#131F33" BorderBrush="#243244" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,16">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="ACTIVE AUTHENTICATED SESSION" Foreground="#94A3B8" FontSize="11" FontWeight="Bold"/>
+                                    <TextBlock x:Name="ActiveSessionTitle" Text="Waiting for Android connection on LAN" FontSize="16" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,4,0,2"/>
+                                    <TextBlock x:Name="ActiveSessionDetail" Text="Open Apex Connect on Android → Devices → tap this PC or enter the LAN IP below." Foreground="#94A3B8" FontSize="12" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="PushMetricsBtn" Content="Push PC Telemetry" Style="{StaticResource SecondaryButtonStyle}" Click="OnPushTelemetryClick" Margin="0,0,8,0"/>
+                                    <Button x:Name="DisconnectPeerBtn" Content="Disconnect" Style="{StaticResource SecondaryButtonStyle}" Click="OnDisconnectPeerClick"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- Active LAN IP Selector -->
+                        <TextBlock Text="Active LAN IPv4 Interface (Use this IP in Android Manual IP if router blocks UDP broadcast)" Foreground="#94A3B8" FontSize="12"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,16">
+                            <ComboBox x:Name="LanInterfaceCombo" Width="360" Padding="8,6" SelectionChanged="OnLanInterfaceChanged"/>
+                            <Button Content="Re-Broadcast LAN Beacon" Style="{StaticResource SecondaryButtonStyle}" Margin="10,0,0,0" Click="OnBroadcastBeaconClick"/>
+                        </StackPanel>
+
+                        <!-- Persistent SHA-256 Fingerprint -->
+                        <TextBlock Text="Persistent SHA-256 Device Identity Fingerprint (DPAPI Protected)" Foreground="#94A3B8" FontSize="12"/>
+                        <TextBox x:Name="FingerprintBox" IsReadOnly="True" Background="#1E293B" Foreground="#00D9FF" BorderBrush="#243244" Padding="10" Margin="0,4,0,14" FontFamily="Consolas"/>
+
+                        <!-- Short-Lived 180s Pairing Invitation -->
+                        <TextBlock Text="Short-Lived Pairing Invitation (180s TTL — Paste into Android 'Pair Invitation')" Foreground="#94A3B8" FontSize="12"/>
+                        <TextBox x:Name="InvitePayloadBox" IsReadOnly="True" TextWrapping="Wrap" Height="105" Background="#1E293B" Foreground="#F8FAFC" BorderBrush="#243244" Padding="10" Margin="0,4,0,12" FontFamily="Consolas"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Copy Invitation JSON" Style="{StaticResource PrimaryButtonStyle}" Click="OnCopyInviteClick" Margin="0,0,10,0"/>
+                            <Button Content="Refresh 180s Invitation" Style="{StaticResource SecondaryButtonStyle}" Click="OnRefreshInviteClick"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- PANEL 2: PAIRED DEVICES & PERMISSIONS -->
+                <ScrollViewer x:Name="DevicesPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="Paired Devices &amp; Per-Device Capabilities" FontSize="22" FontWeight="Bold" Foreground="#F8FAFC"/>
+                        <TextBlock Text="Control exactly which capabilities each paired Android device may invoke on this Windows PC." Foreground="#94A3B8" Margin="0,4,0,16"/>
+                        <StackPanel x:Name="PairedDevicesListPanel"/>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- PANEL 3: FILES & FOLDER SYNC -->
+                <ScrollViewer x:Name="FilesPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="File Transfers &amp; Authorized Folders" FontSize="22" FontWeight="Bold" Foreground="#F8FAFC"/>
+                        <TextBlock x:Name="ReceiveFolderPathText" Text="Receive Directory: Downloads\ApexConnect" Foreground="#94A3B8" Margin="0,4,0,14"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                            <Button Content="Send File to Connected Phone" Style="{StaticResource PrimaryButtonStyle}" Click="OnSendFileClick" Margin="0,0,10,0"/>
+                            <Button Content="Open Downloads\ApexConnect" Style="{StaticResource SecondaryButtonStyle}" Click="OnOpenReceiveFolderClick"/>
+                        </StackPanel>
+
+                        <TextBlock Text="Authorized Workspace &amp; Folder Sync Roots" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,6,0,6"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <TextBox x:Name="AuthorizeFolderInput" Width="460" Background="#1E293B" Foreground="#F8FAFC" BorderBrush="#334155" Padding="8" Text="C:\Projects"/>
+                            <Button Content="Authorize Folder" Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0" Click="OnAuthorizeFolderClick"/>
+                        </StackPanel>
+                        <ListBox x:Name="AuthorizedFoldersList" Height="110" Background="#131F33" Foreground="#E2E8F0" BorderBrush="#243244" Margin="0,0,0,16"/>
+
+                        <TextBlock Text="Recent File Transfers (SHA-256 Verified)" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,4,0,6"/>
+                        <ListBox x:Name="TransfersList" Height="220" Background="#131F33" Foreground="#E2E8F0" BorderBrush="#243244" FontFamily="Consolas"/>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- PANEL 4: CLIPBOARD & LINKS -->
+                <ScrollViewer x:Name="ClipboardPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="Cross-Device Clipboard &amp; Safe Links" FontSize="22" FontWeight="Bold" Foreground="#F8FAFC"/>
+                        <TextBlock Text="Push clipboard text or verified http/https URLs to your connected Android phone." Foreground="#94A3B8" Margin="0,4,0,14"/>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                            <TextBox x:Name="OutboundClipOrLinkInput" Width="480" Background="#1E293B" Foreground="#F8FAFC" BorderBrush="#334155" Padding="8"/>
+                            <Button Content="Send Text" Style="{StaticResource PrimaryButtonStyle}" Margin="8,0,0,0" Click="OnSendClipboardClick"/>
+                            <Button Content="Send Link" Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0" Click="OnSendLinkClick"/>
+                            <Button Content="Push PC Clipboard" Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0" Click="OnPushSystemClipboardClick"/>
+                        </StackPanel>
+
+                        <TextBlock Text="Received Clipboard &amp; Links Inbox (Double-click to copy / open)" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,4,0,6"/>
+                        <ListBox x:Name="ClipboardInboxList" Height="360" Background="#131F33" Foreground="#E2E8F0" BorderBrush="#243244" MouseDoubleClick="OnInboxItemDoubleClick"/>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- PANEL 5: DEVELOPER WORKSTATION -->
+                <ScrollViewer x:Name="DeveloperPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="Developer Workstation — Approved Build Runs" FontSize="22" FontWeight="Bold" Foreground="#F8FAFC"/>
+                        <TextBlock Text="Only fixed non-shell tasks (gradle, npm, php lint, pytest, backup) run inside authorized folders. Build logs are automatically redacted." Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,4,0,14"/>
+                        <ListBox x:Name="BuildLogsList" Height="460" Background="#131F33" Foreground="#A5F3FC" BorderBrush="#243244" FontFamily="Consolas"/>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- PANEL 6: SYSTEM MONITOR & SECURITY -->
+                <ScrollViewer x:Name="SecurityPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="Windows System Monitor &amp; Security Audit" FontSize="22" FontWeight="Bold" Foreground="#F8FAFC"/>
+                        <Border Background="#131F33" BorderBrush="#243244" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,12,0,14">
+                            <StackPanel>
+                                <TextBlock x:Name="LiveMetricsSummary" Text="Sampling Windows hardware metrics..." Foreground="#00D9FF" FontFamily="Consolas" FontSize="13" TextWrapping="Wrap"/>
+                                <Button Content="Refresh Telemetry &amp; Send to Phone" Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Left" Margin="0,10,0,0" Click="OnPushTelemetryClick"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="#131F33" BorderBrush="#243244" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Windows Private-LAN Firewall Setup" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                <TextBlock Text="If your Android phone cannot connect over Wi-Fi, run Configure-PrivateFirewall.ps1 (Administrator PowerShell) to allow TCP 51420–51421 and UDP 51422 strictly on Private networks. Never disable Windows Defender Firewall." Foreground="#94A3B8" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="Immutable Security Audit Log" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,4,0,6"/>
+                        <ListBox x:Name="AuditLogList" Height="260" Background="#131F33" Foreground="#CBD5E1" BorderBrush="#243244" FontFamily="Consolas"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
         </Border>
     </Grid>
 </Window>

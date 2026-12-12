@@ -7,12 +7,17 @@ import androidx.lifecycle.viewModelScope
 import com.example.core.database.ApexConnectDatabase
 import com.example.core.database.ApexPreferencesStore
 import com.example.core.database.ApexUserPreferences
+import com.example.core.database.BuildHistoryEntity
 import com.example.core.database.CapabilityPermissionEntity
 import com.example.core.database.ClipboardEntryEntity
+import com.example.core.database.DeveloperWorkspaceEntity
 import com.example.core.database.LocalDeviceEntity
 import com.example.core.database.PairedDeviceEntity
 import com.example.core.database.SecurityEventEntity
 import com.example.core.database.SharedLinkEntity
+import com.example.core.database.SyncConflictEntity
+import com.example.core.database.SyncHistoryEntity
+import com.example.core.database.SyncJobEntity
 import com.example.core.database.TransferJobEntity
 import com.example.core.protocol.PairingInvitation
 import com.example.core.protocol.ProtocolConstants
@@ -23,9 +28,17 @@ import com.example.core.security.DeviceIdentityManager
 import com.example.core.security.DevicePlatform
 import com.example.data.ApexConnectRepository
 import com.example.data.PendingPairingSession
+import com.example.engine.developer.ApprovedBuildTask
+import com.example.engine.developer.DevProjectType
+import com.example.engine.developer.DevUrlRewriteResult
 import com.example.engine.discovery.DiscoveredDevice
 import com.example.engine.discovery.DiscoveryStatus
 import com.example.engine.discovery.LanDiscoveryEngine
+import com.example.engine.sync.DeletionPolicy
+import com.example.engine.sync.SyncConflictStrategy
+import com.example.engine.sync.SyncDirection
+import com.example.engine.sync.SyncDryRunPlan
+import com.example.engine.sync.SyncScheduleMode
 import com.example.engine.telemetry.DeviceTelemetryProvider
 import com.example.engine.telemetry.LocalPhoneTelemetry
 import com.example.engine.telemetry.RemotePcMetrics
@@ -39,7 +52,6 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -61,6 +73,14 @@ data class ApexUiState(
     val clipboardEntries: List<ClipboardEntryEntity> = emptyList(),
     val sharedLinks: List<SharedLinkEntity> = emptyList(),
     val securityEvents: List<SecurityEventEntity> = emptyList(),
+    val workspaces: List<DeveloperWorkspaceEntity> = emptyList(),
+    val buildHistory: List<BuildHistoryEntity> = emptyList(),
+    val syncJobs: List<SyncJobEntity> = emptyList(),
+    val openSyncConflicts: List<SyncConflictEntity> = emptyList(),
+    val syncHistory: List<SyncHistoryEntity> = emptyList(),
+    val lastSyncDryRun: Pair<String, SyncDryRunPlan>? = null,
+    val lastDevUrlProbe: Pair<DevUrlRewriteResult, DiagnosticCheckResult>? = null,
+    val isProbingDevUrl: Boolean = false,
     val diagnostics: List<DiagnosticCheckResult> = emptyList(),
     val isRunningDiagnostics: Boolean = false
 )
@@ -88,6 +108,8 @@ class ApexConnectViewModel(application: Application) : AndroidViewModel(applicat
 
     private val _diagnostics = MutableStateFlow<List<DiagnosticCheckResult>>(emptyList())
     private val _isRunningDiagnostics = MutableStateFlow(false)
+    private val _lastDevUrlProbe = MutableStateFlow<Pair<DevUrlRewriteResult, DiagnosticCheckResult>?>(null)
+    private val _isProbingDevUrl = MutableStateFlow(false)
 
     private val _snackbarMessages = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val snackbarMessages: SharedFlow<String> = _snackbarMessages.asSharedFlow()
@@ -122,13 +144,33 @@ class ApexConnectViewModel(application: Application) : AndroidViewModel(applicat
         ActivitySlice(transfers, clip, links, events, invite)
     }
 
+    private val devAndSyncFlow = combine(
+        repository.workspaces,
+        repository.buildHistory,
+        repository.syncJobs,
+        repository.openSyncConflicts,
+        repository.syncHistory
+    ) { workspaces, builds, jobs, conflicts, history ->
+        DevSyncSlice(workspaces, builds, jobs, conflicts, history)
+    }
+
+    private val probeFlow = combine(
+        repository.lastSyncDryRun,
+        _lastDevUrlProbe,
+        _isProbingDevUrl,
+        _diagnostics,
+        _isRunningDiagnostics
+    ) { dryRun, devProbe, devProbing, diag, diagBusy ->
+        ProbeSlice(dryRun, devProbe, devProbing, diag, diagBusy)
+    }
+
     val uiState: StateFlow<ApexUiState> = combine(
         coreDataFlow,
         deviceDataFlow,
         activityDataFlow,
-        _diagnostics,
-        _isRunningDiagnostics
-    ) { core, devices, activity, diag, diagBusy ->
+        devAndSyncFlow,
+        probeFlow
+    ) { core, devices, activity, devSync, probes ->
         val capMap = devices.capabilities
             .groupBy { it.deviceId }
             .mapValues { (_, list) -> list.associate { it.capabilityId to it.granted } }
@@ -150,8 +192,16 @@ class ApexConnectViewModel(application: Application) : AndroidViewModel(applicat
             clipboardEntries = activity.clipboard,
             sharedLinks = activity.links,
             securityEvents = activity.securityEvents,
-            diagnostics = diag,
-            isRunningDiagnostics = diagBusy
+            workspaces = devSync.workspaces,
+            buildHistory = devSync.builds,
+            syncJobs = devSync.syncJobs,
+            openSyncConflicts = devSync.conflicts,
+            syncHistory = devSync.history,
+            lastSyncDryRun = probes.dryRun,
+            lastDevUrlProbe = probes.devUrlProbe,
+            isProbingDevUrl = probes.devUrlProbing,
+            diagnostics = probes.diagnostics,
+            isRunningDiagnostics = probes.diagnosticsBusy
         )
     }.stateIn(
         scope = viewModelScope,
@@ -241,9 +291,7 @@ class ApexConnectViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun toggleCapability(deviceId: String, capability: ApexCapability, granted: Boolean) {
-        viewModelScope.launch {
-            repository.toggleCapability(deviceId, capability, granted)
-        }
+        viewModelScope.launch { repository.toggleCapability(deviceId, capability, granted) }
     }
 
     fun renameDevice(deviceId: String, newName: String) {
@@ -346,9 +394,7 @@ class ApexConnectViewModel(application: Application) : AndroidViewModel(applicat
     fun dispatchRemoteAction(capability: ApexCapability, action: String, params: Map<String, Any?> = emptyMap()) {
         viewModelScope.launch {
             repository.sendRemoteCommand(capability, action, params)
-                .onSuccess {
-                    if (action != "pointer.move") emitMessage(it)
-                }
+                .onSuccess { if (action != "pointer.move") emitMessage(it) }
                 .onFailure { emitMessage(it.message ?: "Remote action blocked") }
         }
     }
@@ -360,6 +406,137 @@ class ApexConnectViewModel(application: Application) : AndroidViewModel(applicat
 
     fun triggerHapticPulse() = repository.triggerLocalHapticPulse(120L)
 
+    // --- Phase 6: Developer Workstation Actions ---
+
+    fun createWorkspace(
+        name: String,
+        projectType: DevProjectType,
+        windowsPath: String,
+        gitRemoteUrl: String?,
+        ideName: String,
+        devPortText: String
+    ) {
+        val port = devPortText.toIntOrNull() ?: projectType.defaultPort
+        val pairedId = uiState.value.activeSession?.peerDeviceId ?: uiState.value.pairedDevices.firstOrNull()?.deviceId
+        viewModelScope.launch {
+            repository.createDeveloperWorkspace(
+                name = name,
+                projectType = projectType,
+                windowsPath = windowsPath,
+                androidUri = null,
+                gitRemoteUrl = gitRemoteUrl,
+                ideName = ideName,
+                defaultDevPort = port,
+                pairedDeviceId = pairedId
+            )
+                .onSuccess { emitMessage("Workspace '${it.name}' saved") }
+                .onFailure { emitMessage(it.message ?: "Could not save workspace") }
+        }
+    }
+
+    fun deleteWorkspace(workspaceId: String) {
+        viewModelScope.launch {
+            repository.deleteDeveloperWorkspace(workspaceId)
+            emitMessage("Removed workspace")
+        }
+    }
+
+    fun openWorkspaceOnPc(workspace: DeveloperWorkspaceEntity) {
+        viewModelScope.launch {
+            repository.requestOpenWorkspaceOnPc(workspace)
+                .onSuccess { emitMessage(it) }
+                .onFailure { emitMessage(it.message ?: "Unable to open workspace on PC") }
+        }
+    }
+
+    fun runApprovedBuildTask(workspace: DeveloperWorkspaceEntity, task: ApprovedBuildTask) {
+        viewModelScope.launch {
+            repository.requestApprovedBuildTask(workspace, task)
+                .onSuccess { emitMessage("Dispatched '${task.displayName}' for ${workspace.name}") }
+                .onFailure { emitMessage(it.message ?: "Build task blocked") }
+        }
+    }
+
+    fun deleteBuildRecord(buildId: String) {
+        viewModelScope.launch { repository.deleteBuildRecord(buildId) }
+    }
+
+    fun probeDevServerUrl(rawUrl: String, pcLanIp: String) {
+        viewModelScope.launch {
+            _isProbingDevUrl.value = true
+            repository.rewriteAndProbeDevUrl(rawUrl, pcLanIp)
+                .onSuccess { result ->
+                    _lastDevUrlProbe.value = result
+                    emitMessage(if (result.second.passed) "Dev server reachable at ${result.first.lanUrl}" else "Server not reachable on ${result.first.targetHost}:${result.first.targetPort}")
+                }
+                .onFailure { emitMessage(it.message ?: "Invalid dev URL") }
+            _isProbingDevUrl.value = false
+        }
+    }
+
+    // --- Phase 7: Folder Synchronization Actions ---
+
+    fun createSyncJob(
+        name: String,
+        androidFolderUri: String,
+        androidFolderLabel: String,
+        windowsFolderPath: String,
+        direction: SyncDirection,
+        deletionPolicy: DeletionPolicy,
+        conflictStrategy: SyncConflictStrategy,
+        scheduleMode: SyncScheduleMode,
+        excludeDevArtifacts: Boolean,
+        excludeSensitiveFiles: Boolean
+    ) {
+        val targetDevice = uiState.value.pairedDevices.firstOrNull {
+            it.deviceId == uiState.value.activeSession?.peerDeviceId
+        } ?: uiState.value.pairedDevices.firstOrNull()
+
+        viewModelScope.launch {
+            repository.createSyncJob(
+                name = name,
+                targetDevice = targetDevice,
+                androidFolderUri = androidFolderUri,
+                androidFolderLabel = androidFolderLabel,
+                windowsFolderPath = windowsFolderPath,
+                direction = direction,
+                deletionPolicy = deletionPolicy,
+                conflictStrategy = conflictStrategy,
+                scheduleMode = scheduleMode,
+                excludeDevArtifacts = excludeDevArtifacts,
+                excludeSensitiveFiles = excludeSensitiveFiles
+            )
+                .onSuccess { emitMessage("Sync job '${it.name}' created (${deletionPolicy.label})") }
+                .onFailure { emitMessage(it.message ?: "Could not create sync job") }
+        }
+    }
+
+    fun toggleSyncJobEnabled(jobId: String, enabled: Boolean) {
+        viewModelScope.launch { repository.setSyncJobEnabled(jobId, enabled) }
+    }
+
+    fun deleteSyncJob(jobId: String) {
+        viewModelScope.launch {
+            repository.deleteSyncJob(jobId)
+            emitMessage("Deleted sync job")
+        }
+    }
+
+    fun runSyncDryRun(job: SyncJobEntity) {
+        viewModelScope.launch {
+            repository.runFolderSyncDryRun(job)
+                .onSuccess { plan -> emitMessage("Dry-run complete: ${plan.summaryLine()}") }
+                .onFailure { emitMessage(it.message ?: "Dry-run failed") }
+        }
+    }
+
+    fun resolveSyncConflict(conflictId: String, resolution: String) {
+        viewModelScope.launch {
+            repository.resolveSyncConflict(conflictId, resolution)
+            emitMessage("Conflict marked resolved ($resolution)")
+        }
+    }
+
     fun runDiagnostics(probeHost: String? = null, probePortText: String = "51420") {
         val port = probePortText.toIntOrNull() ?: ProtocolConstants.DEFAULT_CONTROL_PORT
         viewModelScope.launch {
@@ -369,41 +546,15 @@ class ApexConnectViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun setTheme(preset: ApexThemePreset) {
-        viewModelScope.launch { repository.setTheme(preset) }
-    }
-
-    fun setDiscoverable(enabled: Boolean) {
-        viewModelScope.launch { repository.setDiscoverable(enabled) }
-    }
-
-    fun setWifiOnlyTransfers(enabled: Boolean) {
-        viewModelScope.launch { repository.setWifiOnlyTransfers(enabled) }
-    }
-
-    fun setClipboardHistoryEnabled(enabled: Boolean) {
-        viewModelScope.launch { repository.setClipboardHistoryEnabled(enabled) }
-    }
-
-    fun setAutoRedactClipboard(enabled: Boolean) {
-        viewModelScope.launch { repository.setAutoRedactClipboard(enabled) }
-    }
-
-    fun setNotificationMirrorEnabled(enabled: Boolean) {
-        viewModelScope.launch { repository.setNotificationMirrorEnabled(enabled) }
-    }
-
-    fun completeOnboarding() {
-        viewModelScope.launch { repository.setOnboardingCompleted(true) }
-    }
-
-    fun setConflictPolicy(policy: String) {
-        viewModelScope.launch { repository.setConflictPolicy(policy) }
-    }
-
-    fun handleIncomingShareText(sharedText: String) {
-        sendClipboardText(sharedText)
-    }
+    fun setTheme(preset: ApexThemePreset) { viewModelScope.launch { repository.setTheme(preset) } }
+    fun setDiscoverable(enabled: Boolean) { viewModelScope.launch { repository.setDiscoverable(enabled) } }
+    fun setWifiOnlyTransfers(enabled: Boolean) { viewModelScope.launch { repository.setWifiOnlyTransfers(enabled) } }
+    fun setClipboardHistoryEnabled(enabled: Boolean) { viewModelScope.launch { repository.setClipboardHistoryEnabled(enabled) } }
+    fun setAutoRedactClipboard(enabled: Boolean) { viewModelScope.launch { repository.setAutoRedactClipboard(enabled) } }
+    fun setNotificationMirrorEnabled(enabled: Boolean) { viewModelScope.launch { repository.setNotificationMirrorEnabled(enabled) } }
+    fun completeOnboarding() { viewModelScope.launch { repository.setOnboardingCompleted(true) } }
+    fun setConflictPolicy(policy: String) { viewModelScope.launch { repository.setConflictPolicy(policy) } }
+    fun handleIncomingShareText(sharedText: String) { sendClipboardText(sharedText) }
 
     private fun emitMessage(message: String) {
         _snackbarMessages.tryEmit(message)
@@ -431,5 +582,21 @@ class ApexConnectViewModel(application: Application) : AndroidViewModel(applicat
         val links: List<SharedLinkEntity>,
         val securityEvents: List<SecurityEventEntity>,
         val localInvitation: PairingInvitation?
+    )
+
+    private data class DevSyncSlice(
+        val workspaces: List<DeveloperWorkspaceEntity>,
+        val builds: List<BuildHistoryEntity>,
+        val syncJobs: List<SyncJobEntity>,
+        val conflicts: List<SyncConflictEntity>,
+        val history: List<SyncHistoryEntity>
+    )
+
+    private data class ProbeSlice(
+        val dryRun: Pair<String, SyncDryRunPlan>?,
+        val devUrlProbe: Pair<DevUrlRewriteResult, DiagnosticCheckResult>?,
+        val devUrlProbing: Boolean,
+        val diagnostics: List<DiagnosticCheckResult>,
+        val diagnosticsBusy: Boolean
     )
 }

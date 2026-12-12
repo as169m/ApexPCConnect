@@ -15,4 +15,11 @@
     <string name="status_connected">Authenticated &amp; Encrypted</string>
     <string name="status_disconnected">No Active Session</string>
     <string name="local_only_badge">100% Local LAN • Zero Cloud</string>
+    <string name="widget_description">Quick access to Apex Connect PC pairing, transfers, and remote control</string>
+    <string name="widget_subtitle_default">Local LAN • Ready to Connect</string>
+    <string name="widget_action_connect">Connect</string>
+    <string name="widget_action_transfer">Transfer</string>
+    <string name="widget_action_remote">Remote</string>
+    <string name="qs_tile_label">Apex Connect</string>
+    <string name="qs_tile_subtitle">LAN PC Hub</string>
 </resources>

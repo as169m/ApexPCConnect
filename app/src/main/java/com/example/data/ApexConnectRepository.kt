@@ -12,12 +12,17 @@ import android.provider.OpenableColumns
 import com.example.core.database.ApexConnectDao
 import com.example.core.database.ApexPreferencesStore
 import com.example.core.database.ApexUserPreferences
+import com.example.core.database.BuildHistoryEntity
 import com.example.core.database.CapabilityPermissionEntity
 import com.example.core.database.ClipboardEntryEntity
+import com.example.core.database.DeveloperWorkspaceEntity
 import com.example.core.database.LocalDeviceEntity
 import com.example.core.database.PairedDeviceEntity
 import com.example.core.database.SecurityEventEntity
 import com.example.core.database.SharedLinkEntity
+import com.example.core.database.SyncConflictEntity
+import com.example.core.database.SyncHistoryEntity
+import com.example.core.database.SyncJobEntity
 import com.example.core.database.TransferJobEntity
 import com.example.core.protocol.MessageType
 import com.example.core.protocol.PairingInvitation
@@ -34,9 +39,21 @@ import com.example.core.security.DeviceIdentityManager
 import com.example.core.security.DevicePlatform
 import com.example.core.security.PathSafetyValidator
 import com.example.core.security.TrustStatus
+import com.example.engine.developer.ApprovedBuildTask
+import com.example.engine.developer.BuildLogRedactor
+import com.example.engine.developer.DevProjectType
+import com.example.engine.developer.DevUrlLanHelper
+import com.example.engine.developer.DevUrlRewriteResult
 import com.example.engine.discovery.DiscoveredDevice
 import com.example.engine.discovery.DiscoveryStatus
 import com.example.engine.discovery.LanDiscoveryEngine
+import com.example.engine.sync.DeletionPolicy
+import com.example.engine.sync.FileInventoryItem
+import com.example.engine.sync.FolderSyncEngine
+import com.example.engine.sync.SyncConflictStrategy
+import com.example.engine.sync.SyncDirection
+import com.example.engine.sync.SyncDryRunPlan
+import com.example.engine.sync.SyncScheduleMode
 import com.example.engine.telemetry.DeviceTelemetryProvider
 import com.example.engine.telemetry.LocalPhoneTelemetry
 import com.example.engine.telemetry.RemotePcMetrics
@@ -84,6 +101,11 @@ class ApexConnectRepository(
     val clipboardEntries: Flow<List<ClipboardEntryEntity>> = dao.observeClipboardEntries()
     val sharedLinks: Flow<List<SharedLinkEntity>> = dao.observeSharedLinks()
     val securityEvents: Flow<List<SecurityEventEntity>> = dao.observeSecurityEvents()
+    val workspaces: Flow<List<DeveloperWorkspaceEntity>> = dao.observeWorkspaces()
+    val buildHistory: Flow<List<BuildHistoryEntity>> = dao.observeBuildHistory()
+    val syncJobs: Flow<List<SyncJobEntity>> = dao.observeSyncJobs()
+    val openSyncConflicts: Flow<List<SyncConflictEntity>> = dao.observeOpenSyncConflicts()
+    val syncHistory: Flow<List<SyncHistoryEntity>> = dao.observeSyncHistory()
     val preferences: Flow<ApexUserPreferences> = prefsStore.preferences
 
     val discoveredDevices: StateFlow<List<DiscoveredDevice>> = discoveryEngine.discoveredDevices
@@ -101,6 +123,11 @@ class ApexConnectRepository(
 
     private val _localInvitation = MutableStateFlow<PairingInvitation?>(null)
     val localInvitation: StateFlow<PairingInvitation?> = _localInvitation.asStateFlow()
+
+    private val _lastSyncDryRun = MutableStateFlow<Pair<String, SyncDryRunPlan>?>(null)
+    val lastSyncDryRun: StateFlow<Pair<String, SyncDryRunPlan>?> = _lastSyncDryRun.asStateFlow()
+
+    private val incomingFileStaging = java.util.concurrent.ConcurrentHashMap<String, Pair<java.io.File, TransferJobEntity>>()
 
     init {
         scope.launch {
@@ -186,28 +213,57 @@ class ApexConnectRepository(
         return invitation
     }
 
-    suspend fun beginPairingFromInvitation(rawJson: String): Result<PendingPairingSession> {
+    suspend fun beginPairingFromInvitation(rawJson: String): Result<PendingPairingSession> = withContext(Dispatchers.IO) {
         val invitation = PairingInvitation.parse(rawJson)
-            ?: return Result.failure(IllegalArgumentException("Invalid Apex Connect pairing payload"))
+            ?: return@withContext Result.failure(IllegalArgumentException("Invalid Apex Connect pairing payload"))
         if (invitation.isExpired()) {
             logSecurityEvent("WARN", "PAIRING_EXPIRED", invitation.deviceId, "Rejected expired pairing invitation from ${invitation.displayName}")
-            return Result.failure(IllegalStateException("Pairing invitation has expired (${ProtocolErrorCode.ERR_PAIRING_EXPIRED.wireCode})"))
+            return@withContext Result.failure(IllegalStateException("Pairing invitation has expired (${ProtocolErrorCode.ERR_PAIRING_EXPIRED.wireCode})"))
         }
         if (!replayGuard.recordPairingAttemptAllowed(invitation.deviceId)) {
             logSecurityEvent("WARN", "PAIRING_THROTTLED", invitation.deviceId, "Rate-limited repeated pairing attempts for ${invitation.displayName}")
-            return Result.failure(IllegalStateException("Too many pairing attempts; wait before retrying"))
+            return@withContext Result.failure(IllegalStateException("Too many pairing attempts; wait before retrying"))
         }
         val me = ensureLocalIdentityInitialized()
+
+        // Reach out to Windows peer live so Windows displays the matching 6-digit SAS code & verifies our key
+        val liveOffer = transport.probePeerIdentityAndRequestPairing(
+            localDeviceId = me.deviceId,
+            localDisplayName = me.displayName,
+            peerHost = invitation.host,
+            peerPort = invitation.port,
+            inviteNonce = invitation.inviteNonce,
+            expectedFingerprint = invitation.fingerprint
+        )
+
+        val effectiveInvitation = if (liveOffer.isSuccess) {
+            val offer = liveOffer.getOrThrow()
+            invitation.copy(
+                deviceId = offer.peerDeviceId,
+                displayName = offer.peerDisplayName,
+                platform = offer.peerPlatform,
+                fingerprint = offer.verifiedFullFingerprint,
+                inviteNonce = offer.inviteNonce
+            )
+        } else {
+            val err = liveOffer.exceptionOrNull()
+            if (err is SecurityException) {
+                logSecurityEvent("CRITICAL", "PAIRING_KEY_MISMATCH", invitation.deviceId, err.message ?: "Peer key mismatch")
+                return@withContext Result.failure(err)
+            }
+            invitation
+        }
+
         val sas = SasVerifier.deriveVerificationCode(
             initiatorDeviceId = me.deviceId,
-            responderDeviceId = invitation.deviceId,
+            responderDeviceId = effectiveInvitation.deviceId,
             initiatorFingerprint = me.fingerprint,
-            responderFingerprint = invitation.fingerprint,
-            inviteNonce = invitation.inviteNonce
+            responderFingerprint = effectiveInvitation.fingerprint,
+            inviteNonce = effectiveInvitation.inviteNonce
         )
-        val pending = PendingPairingSession(invitation = invitation, sasCode = sas)
+        val pending = PendingPairingSession(invitation = effectiveInvitation, sasCode = sas)
         _pendingPairing.value = pending
-        return Result.success(pending)
+        Result.success(pending)
     }
 
     suspend fun beginManualPairing(
@@ -217,24 +273,60 @@ class ApexConnectRepository(
         fingerprint: String,
         platform: DevicePlatform = DevicePlatform.WINDOWS,
         category: DeviceCategory = DeviceCategory.DEVELOPMENT_PC
-    ): Result<PendingPairingSession> {
+    ): Result<PendingPairingSession> = withContext(Dispatchers.IO) {
         val cleanHost = host.trim()
         val cleanFp = fingerprint.trim().uppercase()
-        if (cleanHost.isBlank()) return Result.failure(IllegalArgumentException("Enter a valid LAN IP address or hostname"))
-        if (port !in 1..65535) return Result.failure(IllegalArgumentException("Port must be between 1 and 65535"))
-        if (cleanFp.length < 16) {
-            return Result.failure(IllegalArgumentException("Identity fingerprint required — IP address alone is never trusted"))
-        }
-        val peerId = "peer-${UUID.nameUUIDFromBytes(cleanFp.toByteArray(Charsets.UTF_8))}"
-        val invitation = PairingInvitation(
-            deviceId = peerId,
-            displayName = displayName.trim().ifBlank { "Windows Workstation" },
-            platform = platform.name,
-            host = cleanHost,
-            port = port,
-            fingerprint = cleanFp
-        )
+        if (cleanHost.isBlank()) return@withContext Result.failure(IllegalArgumentException("Enter a valid LAN IP address or hostname"))
+        if (port !in 1..65535) return@withContext Result.failure(IllegalArgumentException("Port must be between 1 and 65535"))
+
         val me = ensureLocalIdentityInitialized()
+        val freshInviteNonce = ProtocolEnvelope.generateNonce()
+
+        // Always attempt live ECDSA identity exchange first so full SHA-256 fingerprint & SAS match Windows bit-for-bit
+        val liveOffer = transport.probePeerIdentityAndRequestPairing(
+            localDeviceId = me.deviceId,
+            localDisplayName = me.displayName,
+            peerHost = cleanHost,
+            peerPort = port,
+            inviteNonce = freshInviteNonce,
+            expectedFingerprint = cleanFp.takeIf { it.isNotBlank() }
+        )
+
+        val invitation = if (liveOffer.isSuccess) {
+            val offer = liveOffer.getOrThrow()
+            PairingInvitation(
+                deviceId = offer.peerDeviceId,
+                displayName = displayName.trim().ifBlank { offer.peerDisplayName },
+                platform = offer.peerPlatform,
+                host = cleanHost,
+                port = port,
+                fingerprint = offer.verifiedFullFingerprint,
+                inviteNonce = offer.inviteNonce
+            )
+        } else {
+            val err = liveOffer.exceptionOrNull()
+            if (err is SecurityException) {
+                return@withContext Result.failure(err)
+            }
+            if (cleanFp.length < 32) {
+                return@withContext Result.failure(
+                    IllegalStateException(
+                        "Could not reach Windows PC at $cleanHost:$port (${err?.message ?: "timed out"}). Verify Apex Connect Desktop is running on the same Wi-Fi and Windows Private Firewall allows TCP 51420."
+                    )
+                )
+            }
+            val peerId = "peer-${UUID.nameUUIDFromBytes(cleanFp.toByteArray(Charsets.UTF_8))}"
+            PairingInvitation(
+                deviceId = peerId,
+                displayName = displayName.trim().ifBlank { "Windows Workstation" },
+                platform = platform.name,
+                host = cleanHost,
+                port = port,
+                fingerprint = cleanFp,
+                inviteNonce = freshInviteNonce
+            )
+        }
+
         val sas = SasVerifier.deriveVerificationCode(
             initiatorDeviceId = me.deviceId,
             responderDeviceId = invitation.deviceId,
@@ -244,7 +336,7 @@ class ApexConnectRepository(
         )
         val pending = PendingPairingSession(invitation = invitation, sasCode = sas, category = category)
         _pendingPairing.value = pending
-        return Result.success(pending)
+        Result.success(pending)
     }
 
     suspend fun beginPairingFromDiscovered(device: DiscoveredDevice): Result<PendingPairingSession> {
@@ -264,7 +356,8 @@ class ApexConnectRepository(
 
     /**
      * Finalizes mutual pairing after explicit user SAS confirmation.
-     * Enforces deny-by-default: only baseline read capabilities are initially enabled.
+     * Notifies the Windows peer, stores the pinned identity with deny-by-default capabilities,
+     * and immediately connects to establish an authenticated session.
      */
     suspend fun confirmPendingPairing(
         selectedCapabilities: Set<ApexCapability>,
@@ -276,6 +369,18 @@ class ApexConnectRepository(
             _pendingPairing.value = null
             return@withContext Result.failure(IllegalStateException("Pairing invitation expired"))
         }
+
+        val me = ensureLocalIdentityInitialized()
+        // Inform Windows PC that Android user verified the matching SAS code
+        transport.sendPairingConfirmation(
+            localDeviceId = me.deviceId,
+            localDisplayName = me.displayName,
+            peerDeviceId = pending.invitation.deviceId,
+            peerHost = pending.invitation.host,
+            peerPort = pending.invitation.port,
+            inviteNonce = pending.invitation.inviteNonce,
+            sasCode = pending.sasCode
+        )
 
         val now = System.currentTimeMillis()
         val device = PairedDeviceEntity(
@@ -310,6 +415,9 @@ class ApexConnectRepository(
             deviceId = device.deviceId,
             summary = "Paired ${device.displayName} (SAS ${pending.sasCode}) with ${selectedCapabilities.size}/${ApexCapability.entries.size} capabilities"
         )
+
+        // Immediately attempt authenticated session establishment so the user is connected right away
+        runCatching { connectToPairedDevice(device) }
         Result.success(device)
     }
 
@@ -334,6 +442,20 @@ class ApexConnectRepository(
         result.onSuccess {
             dao.updateConnectionEndpoint(device.deviceId, System.currentTimeMillis(), device.lastAddress, device.port)
             logSecurityEvent("INFO", "SESSION_AUTHENTICATED", device.deviceId, "Authenticated session established with ${device.displayName} at ${device.lastAddress}:${device.port}")
+            // Request live Windows PC telemetry immediately upon connecting
+            scope.launch(Dispatchers.IO) {
+                if (dao.isCapabilityGranted(device.deviceId, ApexCapability.SYSTEM_METRICS_READ.id) == true) {
+                    transport.sendEnvelope(
+                        ProtocolEnvelope(
+                            messageType = MessageType.REQUEST,
+                            sourceDeviceId = me.deviceId,
+                            targetDeviceId = device.deviceId,
+                            capability = ApexCapability.SYSTEM_METRICS_READ.id,
+                            payload = mapOf("action" to "metrics.snapshot")
+                        )
+                    )
+                }
+            }
         }.onFailure { err ->
             logSecurityEvent("WARN", "CONNECTION_FAILED", device.deviceId, "Connection to ${device.displayName} (${device.lastAddress}:${device.port}) failed: ${err.message}")
         }
@@ -529,23 +651,81 @@ class ApexConnectRepository(
 
         if (active != null && active.peerDeviceId == deviceId) {
             val me = ensureLocalIdentityInitialized()
-            transport.sendEnvelope(
+            val offerRes = transport.sendEnvelope(
                 ProtocolEnvelope(
                     messageType = MessageType.REQUEST,
                     sourceDeviceId = me.deviceId,
                     targetDeviceId = deviceId,
                     capability = ApexCapability.FILE_SEND.id,
                     payload = mapOf(
+                        "action" to "file.offer",
                         "transferId" to job.transferId,
                         "fileName" to job.fileName,
                         "relativePath" to job.relativePath,
                         "totalBytes" to job.totalBytes,
                         "sha256" to job.sha256,
-                        "chunkSize" to ProtocolConstants.DEFAULT_CHUNK_SIZE,
+                        "chunkSize" to 65_536,
                         "conflictPolicy" to conflictPolicy
                     )
                 )
             )
+            if (offerRes.isSuccess) {
+                // Stream real file chunks over the authenticated channel in bounded 64 KiB base64 frames
+                scope.launch(Dispatchers.IO) {
+                    var sentBytes = 0L
+                    var chunkIndex = 0
+                    val chunkBuf = ByteArray(65_536)
+                    dao.updateTransferProgress(job.transferId, "TRANSFERRING", 0L, System.currentTimeMillis())
+                    val streamResult = runCatching {
+                        resolver.openInputStream(uri)?.use { stream ->
+                            while (true) {
+                                val read = stream.read(chunkBuf)
+                                if (read <= 0) break
+                                val slice = if (read == chunkBuf.size) chunkBuf else chunkBuf.copyOf(read)
+                                val b64 = java.util.Base64.getEncoder().encodeToString(slice)
+                                val sendChunk = transport.sendEnvelope(
+                                    ProtocolEnvelope(
+                                        messageType = MessageType.EVENT,
+                                        sourceDeviceId = me.deviceId,
+                                        targetDeviceId = deviceId,
+                                        capability = ApexCapability.FILE_SEND.id,
+                                        payload = mapOf(
+                                            "action" to "file.chunk",
+                                            "transferId" to job.transferId,
+                                            "chunkIndex" to chunkIndex,
+                                            "dataBase64" to b64
+                                        )
+                                    )
+                                )
+                                if (sendChunk.isFailure) throw sendChunk.exceptionOrNull()!!
+                                sentBytes += read
+                                chunkIndex++
+                                dao.updateTransferProgress(job.transferId, "TRANSFERRING", sentBytes, System.currentTimeMillis())
+                            }
+                        } ?: throw IllegalStateException("File stream unavailable")
+
+                        transport.sendEnvelope(
+                            ProtocolEnvelope(
+                                messageType = MessageType.EVENT,
+                                sourceDeviceId = me.deviceId,
+                                targetDeviceId = deviceId,
+                                capability = ApexCapability.FILE_SEND.id,
+                                payload = mapOf(
+                                    "action" to "file.complete",
+                                    "transferId" to job.transferId,
+                                    "sha256" to job.sha256,
+                                    "totalBytes" to sentBytes
+                                )
+                            )
+                        ).getOrThrow()
+                    }
+                    if (streamResult.isSuccess) {
+                        dao.updateTransferProgress(job.transferId, "COMPLETED", sentBytes, System.currentTimeMillis())
+                    } else {
+                        dao.updateTransferProgress(job.transferId, "FAILED", sentBytes, System.currentTimeMillis())
+                    }
+                }
+            }
         }
         Result.success(job)
     }
@@ -827,6 +1007,52 @@ class ApexConnectRepository(
                             )
                         }
                     }
+                    "link.share" -> {
+                        val url = (envelope.payload["url"] as? String)?.trim() ?: return
+                        val safe = ClipboardSecurityGuard.isSafeHttpUri(url)
+                        dao.insertSharedLink(
+                            SharedLinkEntity(
+                                sourceDeviceId = authenticatedPeerId,
+                                sourceDeviceName = transport.session.value?.peerDisplayName ?: "Paired PC",
+                                url = url,
+                                title = (envelope.payload["title"] as? String)?.ifBlank { null }
+                                    ?: url.removePrefix("https://").removePrefix("http://").take(48),
+                                schemeSafe = safe,
+                                createdAt = System.currentTimeMillis()
+                            )
+                        )
+                    }
+                    ApexCapability.FILE_SEND.id, ApexCapability.FILE_RECEIVE.id -> {
+                        handleIncomingFileTransferEnvelope(authenticatedPeerId, envelope.payload)
+                    }
+                    ApexCapability.DEVELOPER_WORKSPACE_OPEN.id -> {
+                        val p = envelope.payload
+                        val buildId = p["buildId"] as? String ?: return
+                        val workspaceId = p["workspaceId"] as? String ?: "remote"
+                        val workspaceName = p["workspaceName"] as? String ?: "Workspace"
+                        val taskId = p["taskId"] as? String ?: "custom"
+                        val taskName = p["taskName"] as? String ?: taskId
+                        val status = p["status"] as? String ?: "RUNNING"
+                        val rawLog = p["logOutput"] as? String ?: ""
+                        val sanitized = BuildLogRedactor.sanitize(rawLog)
+                        dao.upsertBuildRecord(
+                            BuildHistoryEntity(
+                                buildId = buildId,
+                                workspaceId = workspaceId,
+                                workspaceName = workspaceName,
+                                taskId = taskId,
+                                taskName = taskName,
+                                status = status,
+                                exitCode = (p["exitCode"] as? Number)?.toInt(),
+                                sanitizedLog = sanitized,
+                                artifactName = p["artifactName"] as? String,
+                                artifactSha256 = p["artifactSha256"] as? String,
+                                artifactSizeBytes = (p["artifactSizeBytes"] as? Number)?.toLong(),
+                                startedAt = (p["startedAt"] as? Number)?.toLong() ?: System.currentTimeMillis(),
+                                finishedAt = (p["finishedAt"] as? Number)?.toLong()
+                            )
+                        )
+                    }
                 }
             }
             MessageType.REQUEST -> {
@@ -877,6 +1103,368 @@ class ApexConnectRepository(
             }
             else -> Unit
         }
+    }
+
+    private suspend fun handleIncomingFileTransferEnvelope(
+        authenticatedPeerId: String,
+        payload: Map<String, Any?>
+    ) {
+        val action = payload["action"] as? String ?: return
+        val transferId = payload["transferId"] as? String ?: return
+        val baseDir = java.io.File(context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir, "ApexReceived")
+        if (!baseDir.exists()) baseDir.mkdirs()
+
+        when (action) {
+            "file.offer" -> {
+                val fileName = payload["fileName"] as? String ?: return
+                val totalBytes = (payload["totalBytes"] as? Number)?.toLong() ?: 0L
+                val sha256 = payload["sha256"] as? String ?: ""
+                if (!PathSafetyValidator.isSafeRelativePath(fileName)) {
+                    logSecurityEvent("WARN", "INCOMING_UNSAFE_FILE", authenticatedPeerId, "Blocked unsafe incoming filename: $fileName")
+                    return
+                }
+                val tempFile = java.io.File(baseDir, ".part_$transferId")
+                val now = System.currentTimeMillis()
+                val job = TransferJobEntity(
+                    transferId = transferId,
+                    deviceId = authenticatedPeerId,
+                    deviceName = transport.session.value?.peerDisplayName ?: "Paired PC",
+                    direction = "RECEIVE",
+                    fileName = fileName,
+                    relativePath = fileName,
+                    totalBytes = totalBytes,
+                    transferredBytes = 0L,
+                    sha256 = sha256,
+                    status = "TRANSFERRING",
+                    conflictPolicy = "KEEP_BOTH",
+                    createdAt = now,
+                    updatedAt = now
+                )
+                incomingFileStaging[transferId] = tempFile to job
+                dao.upsertTransfer(job)
+            }
+            "file.chunk" -> {
+                val staged = incomingFileStaging[transferId] ?: return
+                val b64 = payload["dataBase64"] as? String ?: return
+                val bytes = runCatching { java.util.Base64.getDecoder().decode(b64) }.getOrNull() ?: return
+                staged.first.appendBytes(bytes)
+                val updated = staged.second.copy(
+                    transferredBytes = staged.first.length(),
+                    updatedAt = System.currentTimeMillis()
+                )
+                incomingFileStaging[transferId] = staged.first to updated
+                dao.updateTransferProgress(transferId, "TRANSFERRING", updated.transferredBytes, updated.updatedAt)
+            }
+            "file.complete" -> {
+                val staged = incomingFileStaging.remove(transferId) ?: return
+                val expectedSha = (payload["sha256"] as? String)?.ifBlank { staged.second.sha256 } ?: ""
+                val actualSha = staged.first.inputStream().use { DeviceIdentityManager.computeStreamingSha256(it) }
+                val targetFile = PathSafetyValidator.resolveConfinedFile(baseDir, staged.second.fileName)
+                if (targetFile == null || (expectedSha.isNotEmpty() && !actualSha.equals(expectedSha, ignoreCase = true))) {
+                    staged.first.delete()
+                    dao.updateTransferProgress(transferId, "FAILED", staged.second.transferredBytes, System.currentTimeMillis())
+                    logSecurityEvent("CRITICAL", "TRANSFER_INTEGRITY_FAILED", authenticatedPeerId, "Rejected corrupted incoming file ${staged.second.fileName}")
+                    return
+                }
+                val finalFile = if (targetFile.exists()) {
+                    java.io.File(baseDir, "${System.currentTimeMillis()}_${targetFile.name}")
+                } else {
+                    targetFile
+                }
+                finalFile.parentFile?.mkdirs()
+                staged.first.renameTo(finalFile)
+                dao.updateTransferProgress(transferId, "COMPLETED", finalFile.length(), System.currentTimeMillis())
+                logSecurityEvent("INFO", "FILE_RECEIVED_VERIFIED", authenticatedPeerId, "Saved SHA-256 verified file ${finalFile.name}")
+            }
+        }
+    }
+
+    // --- Phase 6: Developer Workspaces, Approved Builds & Dev URL Helper ---
+
+    suspend fun createDeveloperWorkspace(
+        name: String,
+        projectType: DevProjectType,
+        windowsPath: String,
+        androidUri: String?,
+        gitRemoteUrl: String?,
+        ideName: String,
+        defaultDevPort: Int,
+        pairedDeviceId: String?
+    ): Result<DeveloperWorkspaceEntity> = withContext(Dispatchers.IO) {
+        val cleanName = name.trim()
+        val cleanPath = windowsPath.trim()
+        if (cleanName.isBlank()) return@withContext Result.failure(IllegalArgumentException("Workspace name is required"))
+        if (cleanPath.isBlank()) return@withContext Result.failure(IllegalArgumentException("Authorized Windows project path is required"))
+        if (defaultDevPort !in 1..65535) return@withContext Result.failure(IllegalArgumentException("Dev server port must be 1–65535"))
+
+        val now = System.currentTimeMillis()
+        val workspace = DeveloperWorkspaceEntity(
+            workspaceId = "ws-${UUID.randomUUID()}",
+            name = cleanName,
+            projectType = projectType.name,
+            windowsPath = cleanPath,
+            androidUri = androidUri?.trim()?.takeIf { it.isNotEmpty() },
+            gitRemoteUrl = gitRemoteUrl?.trim()?.takeIf { it.isNotEmpty() },
+            ideName = ideName.trim().ifBlank { projectType.defaultIde },
+            defaultDevPort = defaultDevPort,
+            pairedDeviceId = pairedDeviceId,
+            createdAt = now,
+            updatedAt = now
+        )
+        dao.upsertWorkspace(workspace)
+        logSecurityEvent("INFO", "WORKSPACE_REGISTERED", pairedDeviceId, "Registered developer workspace '${workspace.name}' (${projectType.label})")
+        Result.success(workspace)
+    }
+
+    suspend fun deleteDeveloperWorkspace(workspaceId: String) {
+        dao.deleteWorkspace(workspaceId)
+    }
+
+    suspend fun requestOpenWorkspaceOnPc(workspace: DeveloperWorkspaceEntity): Result<String> {
+        return sendRemoteCommand(
+            capability = ApexCapability.DEVELOPER_WORKSPACE_OPEN,
+            action = "workspace.open",
+            params = mapOf(
+                "workspaceId" to workspace.workspaceId,
+                "workspaceName" to workspace.name,
+                "windowsPath" to workspace.windowsPath,
+                "ideName" to workspace.ideName
+            )
+        )
+    }
+
+    suspend fun requestApprovedBuildTask(
+        workspace: DeveloperWorkspaceEntity,
+        task: ApprovedBuildTask
+    ): Result<BuildHistoryEntity> = withContext(Dispatchers.IO) {
+        if (!ApprovedBuildTask.isApprovedTask(task.id)) {
+            return@withContext Result.failure(SecurityException("Task '${task.id}' is not in the approved build registry"))
+        }
+        val prefs = prefsStore.preferences.first()
+        if (prefs.emergencyStopActive) {
+            return@withContext Result.failure(IllegalStateException("Emergency Stop is active"))
+        }
+        val active = transport.session.value
+            ?: return@withContext Result.failure(IllegalStateException("Connect an authenticated Windows PC to run '${task.displayName}'"))
+
+        val granted = dao.isCapabilityGranted(active.peerDeviceId, ApexCapability.DEVELOPER_WORKSPACE_OPEN.id) == true
+        if (!granted) {
+            logSecurityEvent("WARN", "BUILD_TASK_DENIED", active.peerDeviceId, "Blocked build task '${task.id}' — developer.workspace.open disabled")
+            return@withContext Result.failure(SecurityException("Enable 'Developer Workspace & Builds' capability for ${active.peerDisplayName} first"))
+        }
+
+        val now = System.currentTimeMillis()
+        val buildId = "bld-${UUID.randomUUID()}"
+        val record = BuildHistoryEntity(
+            buildId = buildId,
+            workspaceId = workspace.workspaceId,
+            workspaceName = workspace.name,
+            taskId = task.id,
+            taskName = task.displayName,
+            status = "QUEUED",
+            exitCode = null,
+            sanitizedLog = BuildLogRedactor.sanitize(
+                "[${workspace.name}] Dispatched approved task '${task.id}' to ${active.peerDisplayName}.\nAwaiting workstation execution output…"
+            ),
+            artifactName = null,
+            artifactSha256 = null,
+            artifactSizeBytes = null,
+            startedAt = now,
+            finishedAt = null
+        )
+        dao.upsertBuildRecord(record)
+
+        val me = ensureLocalIdentityInitialized()
+        val dispatchResult = transport.sendEnvelope(
+            ProtocolEnvelope(
+                messageType = MessageType.REQUEST,
+                sourceDeviceId = me.deviceId,
+                targetDeviceId = active.peerDeviceId,
+                capability = ApexCapability.DEVELOPER_WORKSPACE_OPEN.id,
+                payload = mapOf(
+                    "action" to "build.start",
+                    "buildId" to buildId,
+                    "workspaceId" to workspace.workspaceId,
+                    "workspaceName" to workspace.name,
+                    "windowsPath" to workspace.windowsPath,
+                    "taskId" to task.id
+                )
+            )
+        )
+        if (dispatchResult.isFailure) {
+            dao.upsertBuildRecord(record.copy(status = "FAILED", finishedAt = System.currentTimeMillis()))
+            return@withContext Result.failure(dispatchResult.exceptionOrNull() ?: IllegalStateException("Dispatch failed"))
+        }
+
+        logSecurityEvent("INFO", "BUILD_TASK_DISPATCHED", active.peerDeviceId, "Dispatched approved build '${task.id}' for ${workspace.name}")
+        Result.success(record)
+    }
+
+    suspend fun deleteBuildRecord(buildId: String) = dao.deleteBuildRecord(buildId)
+
+    suspend fun rewriteAndProbeDevUrl(rawUrl: String, pcLanIp: String): Result<Pair<DevUrlRewriteResult, DiagnosticCheckResult>> {
+        val rewrite = DevUrlLanHelper.rewriteLocalhostToLan(rawUrl, pcLanIp).getOrElse {
+            return Result.failure(it)
+        }
+        val probe = transport.probeTcpReachability(rewrite.targetHost, rewrite.targetPort, timeoutMs = 2_500)
+        return Result.success(rewrite to probe)
+    }
+
+    // --- Phase 7: Folder Synchronization Engine & Conflict Resolution ---
+
+    suspend fun createSyncJob(
+        name: String,
+        targetDevice: PairedDeviceEntity?,
+        androidFolderUri: String,
+        androidFolderLabel: String,
+        windowsFolderPath: String,
+        direction: SyncDirection,
+        deletionPolicy: DeletionPolicy,
+        conflictStrategy: SyncConflictStrategy,
+        scheduleMode: SyncScheduleMode,
+        excludeDevArtifacts: Boolean,
+        excludeSensitiveFiles: Boolean
+    ): Result<SyncJobEntity> = withContext(Dispatchers.IO) {
+        val cleanName = name.trim()
+        val cleanWinPath = windowsFolderPath.trim()
+        if (cleanName.isBlank()) return@withContext Result.failure(IllegalArgumentException("Sync job name is required"))
+        if (androidFolderUri.isBlank()) return@withContext Result.failure(IllegalArgumentException("Select an authorized Android folder first"))
+        if (cleanWinPath.isBlank()) return@withContext Result.failure(IllegalArgumentException("Enter the authorized Windows destination folder"))
+
+        val now = System.currentTimeMillis()
+        val job = SyncJobEntity(
+            jobId = "sync-${UUID.randomUUID()}",
+            name = cleanName,
+            deviceId = targetDevice?.deviceId ?: activeSession.value?.peerDeviceId ?: "unassigned",
+            deviceName = targetDevice?.displayName ?: activeSession.value?.peerDisplayName ?: "Paired PC",
+            androidFolderUri = androidFolderUri,
+            androidFolderLabel = androidFolderLabel.ifBlank { "Selected Android Folder" },
+            windowsFolderPath = cleanWinPath,
+            direction = direction.name,
+            deletionPolicy = deletionPolicy.name,
+            conflictStrategy = conflictStrategy.name,
+            scheduleMode = scheduleMode.name,
+            excludeDevArtifacts = excludeDevArtifacts,
+            excludeSensitiveFiles = excludeSensitiveFiles,
+            enabled = true,
+            lastSyncAt = null,
+            lastSyncSummary = null,
+            createdAt = now,
+            updatedAt = now
+        )
+        dao.upsertSyncJob(job)
+        logSecurityEvent(
+            severity = if (deletionPolicy.isDestructive) "WARN" else "INFO",
+            eventType = "SYNC_JOB_CREATED",
+            deviceId = job.deviceId,
+            summary = "Created folder sync '${job.name}' (${direction.label}, ${deletionPolicy.label})"
+        )
+        Result.success(job)
+    }
+
+    suspend fun setSyncJobEnabled(jobId: String, enabled: Boolean) {
+        dao.setSyncJobEnabled(jobId, enabled, System.currentTimeMillis())
+    }
+
+    suspend fun deleteSyncJob(jobId: String) {
+        dao.deleteSyncJob(jobId)
+    }
+
+    /**
+     * Scans the user-authorized Android SAF folder tree and computes a real incremental dry-run plan.
+     * Never silently deletes or overwrites conflicting files.
+     */
+    suspend fun runFolderSyncDryRun(
+        job: SyncJobEntity,
+        pcInventory: Map<String, FileInventoryItem> = emptyMap(),
+        baselineHashes: Map<String, String> = emptyMap()
+    ): Result<SyncDryRunPlan> = withContext(Dispatchers.IO) {
+        val prefs = prefsStore.preferences.first()
+        if (prefs.emergencyStopActive) {
+            return@withContext Result.failure(IllegalStateException("Emergency Stop is active"))
+        }
+
+        val phoneInventory = runCatching {
+            FolderSyncEngine.scanAndroidSafTree(context, Uri.parse(job.androidFolderUri))
+        }.getOrDefault(emptyMap())
+
+        val direction = runCatching { SyncDirection.valueOf(job.direction) }.getOrDefault(SyncDirection.PHONE_TO_PC)
+        val deletionPolicy = runCatching { DeletionPolicy.valueOf(job.deletionPolicy) }.getOrDefault(DeletionPolicy.NEVER_PROPAGATE)
+
+        val plan = FolderSyncEngine.computePlan(
+            direction = direction,
+            deletionPolicy = deletionPolicy,
+            phoneInventory = phoneInventory,
+            pcInventory = pcInventory,
+            lastBaselineHashes = baselineHashes,
+            excludeDevArtifacts = job.excludeDevArtifacts,
+            excludeSensitiveFiles = job.excludeSensitiveFiles
+        )
+
+        val now = System.currentTimeMillis()
+        _lastSyncDryRun.value = job.jobId to plan
+
+        plan.conflicts.forEach { conflict ->
+            dao.upsertSyncConflict(
+                SyncConflictEntity(
+                    conflictId = "${job.jobId}:${conflict.relativePath}",
+                    jobId = job.jobId,
+                    jobName = job.name,
+                    relativePath = conflict.relativePath,
+                    phoneSizeBytes = conflict.phoneItem.sizeBytes,
+                    pcSizeBytes = conflict.pcItem.sizeBytes,
+                    phoneModifiedAt = conflict.phoneItem.modifiedAtMs,
+                    pcModifiedAt = conflict.pcItem.modifiedAtMs,
+                    phoneSha256 = conflict.phoneItem.sha256,
+                    pcSha256 = conflict.pcItem.sha256,
+                    detectedAt = now
+                )
+            )
+        }
+
+        val summary = "Scanned ${phoneInventory.size} local files • ${plan.summaryLine()}"
+        dao.updateSyncJobResult(job.jobId, now, summary)
+        dao.insertSyncHistory(
+            SyncHistoryEntity(
+                jobId = job.jobId,
+                jobName = job.name,
+                dryRun = true,
+                uploadedCount = plan.uploads.size,
+                downloadedCount = plan.downloads.size,
+                skippedCount = plan.skipped.size,
+                conflictCount = plan.conflicts.size,
+                protectedDeleteCount = plan.protectedDeletes.size + plan.recoveryMoves.size,
+                status = "DRY_RUN_COMPLETE",
+                summary = summary,
+                timestamp = now
+            )
+        )
+
+        val active = transport.session.value
+        if (active != null && dao.isCapabilityGranted(active.peerDeviceId, ApexCapability.FOLDER_SYNC.id) == true) {
+            val me = ensureLocalIdentityInitialized()
+            transport.sendEnvelope(
+                ProtocolEnvelope(
+                    messageType = MessageType.REQUEST,
+                    sourceDeviceId = me.deviceId,
+                    targetDeviceId = active.peerDeviceId,
+                    capability = ApexCapability.FOLDER_SYNC.id,
+                    payload = mapOf(
+                        "action" to "sync.inventory.request",
+                        "jobId" to job.jobId,
+                        "windowsFolderPath" to job.windowsFolderPath,
+                        "localFileCount" to phoneInventory.size
+                    )
+                )
+            )
+        }
+
+        Result.success(plan)
+    }
+
+    suspend fun resolveSyncConflict(conflictId: String, resolutionAction: String) {
+        dao.resolveSyncConflict(conflictId, resolutionAction)
+        logSecurityEvent("INFO", "SYNC_CONFLICT_RESOLVED", null, "Resolved sync conflict ($conflictId) via $resolutionAction")
     }
 
     suspend fun logSecurityEvent(severity: String, eventType: String, deviceId: String?, summary: String) {

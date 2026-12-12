@@ -262,4 +262,102 @@ class ApexProtocolAndSecurityTest {
             assertTrue("Expected mismatched fingerprint to be rejected", rejected.isFailure)
         }
     }
+
+    @Test
+    fun `live pairing handshake exchanges signed ecdsa keys derives matching sas and confirms cleanly`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val androidIdentity = DeviceIdentityManager("pair_android")
+        val windowsIdentity = DeviceIdentityManager("pair_windows")
+        val windowsFp = windowsIdentity.computeFingerprint()
+        val transport = SecureControlTransport(androidIdentity, scope)
+        val inviteNonce = "live-invite-nonce-2026"
+
+        ServerSocket(0).use { server ->
+            val port = server.localPort
+            val serverJob = launch(Dispatchers.IO) {
+                // 1. Handle PAIR_REQUEST
+                server.accept().use { client ->
+                    val input = DataInputStream(client.getInputStream())
+                    val out = DataOutputStream(client.getOutputStream())
+                    val req = ControlFrameCodec.readEnvelope(input) as DecodeResult.Valid
+                    assertEquals(MessageType.PAIR_REQUEST, req.envelope.messageType)
+                    val nonce = req.envelope.nonce!!
+                    val pubB64 = Base64.getEncoder().encodeToString(windowsIdentity.getOrCreateKeyPair().public.encoded)
+                    val sigB64 = Base64.getEncoder().encodeToString(
+                        windowsIdentity.signPayload("windows-live-1|$nonce".toByteArray(Charsets.UTF_8))
+                    )
+                    ControlFrameCodec.writeEnvelope(
+                        out,
+                        ProtocolEnvelope(
+                            messageType = MessageType.PAIR_CHALLENGE,
+                            correlationId = req.envelope.messageId,
+                            sourceDeviceId = "windows-live-1",
+                            targetDeviceId = req.envelope.sourceDeviceId,
+                            status = "success",
+                            payload = mapOf(
+                                "displayName" to "My-Windows-PC",
+                                "platform" to "WINDOWS",
+                                "publicKey" to pubB64,
+                                "fingerprint" to windowsFp,
+                                "inviteNonce" to inviteNonce,
+                                "signature" to sigB64
+                            )
+                        )
+                    )
+                }
+
+                // 2. Handle PAIR_CONFIRM
+                server.accept().use { client ->
+                    val input = DataInputStream(client.getInputStream())
+                    val out = DataOutputStream(client.getOutputStream())
+                    val confirm = ControlFrameCodec.readEnvelope(input) as DecodeResult.Valid
+                    assertEquals(MessageType.PAIR_CONFIRM, confirm.envelope.messageType)
+                    ControlFrameCodec.writeEnvelope(
+                        out,
+                        ProtocolEnvelope(
+                            messageType = MessageType.PAIR_CONFIRM,
+                            correlationId = confirm.envelope.messageId,
+                            sourceDeviceId = "windows-live-1",
+                            targetDeviceId = confirm.envelope.sourceDeviceId,
+                            status = "success"
+                        )
+                    )
+                }
+            }
+
+            // Simulate discovering Windows with only a 23-char prefix -> live handshake upgrades to verified full fingerprint!
+            val offerRes = transport.probePeerIdentityAndRequestPairing(
+                localDeviceId = "android-live-1",
+                localDisplayName = "OnePlus Nord CE 2",
+                peerHost = "127.0.0.1",
+                peerPort = port,
+                inviteNonce = inviteNonce,
+                expectedFingerprint = windowsFp.take(23)
+            )
+            assertTrue("Expected live pairing probe to succeed", offerRes.isSuccess)
+            val offer = offerRes.getOrThrow()
+            assertEquals(windowsFp, offer.verifiedFullFingerprint)
+
+            val sas = SasVerifier.deriveVerificationCode(
+                initiatorDeviceId = "android-live-1",
+                responderDeviceId = offer.peerDeviceId,
+                initiatorFingerprint = androidIdentity.computeFingerprint(),
+                responderFingerprint = offer.verifiedFullFingerprint,
+                inviteNonce = offer.inviteNonce
+            )
+
+            val confirmRes = transport.sendPairingConfirmation(
+                localDeviceId = "android-live-1",
+                localDisplayName = "OnePlus Nord CE 2",
+                peerDeviceId = offer.peerDeviceId,
+                peerHost = "127.0.0.1",
+                peerPort = port,
+                inviteNonce = offer.inviteNonce,
+                sasCode = sas
+            )
+            serverJob.join()
+            assertTrue("Expected pairing confirmation to succeed", confirmRes.isSuccess)
+            assertEquals("success", confirmRes.getOrThrow())
+        }
+    }
 }

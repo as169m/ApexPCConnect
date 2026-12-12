@@ -62,6 +62,7 @@ class LanDiscoveryEngine(
     private var nsdDiscoveryListener: NsdManager.DiscoveryListener? = null
     private var nsdRegistrationListener: NsdManager.RegistrationListener? = null
     private var udpListenJob: Job? = null
+    private var udpBeaconJob: Job? = null
     private var localDeviceId: String = ""
 
     fun startDiscovery(
@@ -79,9 +80,7 @@ class LanDiscoveryEngine(
             registerNsdService(myDeviceId, myDisplayName, myFingerprintPrefix, controlPort)
         }
         startUdpDiscoveryListener()
-        if (advertiseSelf) {
-            broadcastUdpPresence(myDeviceId, myDisplayName, myFingerprintPrefix, controlPort)
-        }
+        startPeriodicUdpProbe(myDeviceId, myDisplayName, myFingerprintPrefix, controlPort, advertiseSelf)
     }
 
     fun sendManualProbe(
@@ -90,7 +89,7 @@ class LanDiscoveryEngine(
         myFingerprintPrefix: String,
         controlPort: Int = ProtocolConstants.DEFAULT_CONTROL_PORT
     ) {
-        broadcastUdpPresence(myDeviceId, myDisplayName, myFingerprintPrefix, controlPort)
+        broadcastUdpPresence(myDeviceId, myDisplayName, myFingerprintPrefix, controlPort, isProbe = true)
     }
 
     fun stopDiscovery() {
@@ -106,6 +105,9 @@ class LanDiscoveryEngine(
 
         udpListenJob?.cancel()
         udpListenJob = null
+
+        udpBeaconJob?.cancel()
+        udpBeaconJob = null
 
         _status.update {
             it.copy(isScanning = false, isAdvertising = false, udpListenerActive = false)
@@ -211,6 +213,27 @@ class LanDiscoveryEngine(
         }
     }
 
+    private fun startPeriodicUdpProbe(
+        deviceId: String,
+        displayName: String,
+        fingerprintPrefix: String,
+        controlPort: Int,
+        advertiseSelf: Boolean
+    ) {
+        udpBeaconJob = scope.launch(Dispatchers.IO) {
+            while (isActive) {
+                broadcastUdpPresence(
+                    deviceId = deviceId,
+                    displayName = displayName,
+                    fingerprintPrefix = fingerprintPrefix,
+                    controlPort = controlPort,
+                    isProbe = !advertiseSelf
+                )
+                kotlinx.coroutines.delay(5_000L)
+            }
+        }
+    }
+
     private fun startUdpDiscoveryListener() {
         udpListenJob = scope.launch(Dispatchers.IO) {
             var socket: DatagramSocket? = null
@@ -220,8 +243,8 @@ class LanDiscoveryEngine(
                     bind(InetSocketAddress(ProtocolConstants.DEFAULT_DISCOVERY_UDP_PORT))
                     soTimeout = 3000
                 }
-                _status.update { it.copy(udpListenerActive = true) }
-                val buffer = ByteArray(2048)
+                _status.update { it.copy(udpListenerActive = true, isScanning = true) }
+                val buffer = ByteArray(4096)
                 while (isActive) {
                     val packet = DatagramPacket(buffer, buffer.size)
                     try {
@@ -248,7 +271,8 @@ class LanDiscoveryEngine(
         deviceId: String,
         displayName: String,
         fingerprintPrefix: String,
-        controlPort: Int
+        controlPort: Int,
+        isProbe: Boolean = false
     ) {
         scope.launch(Dispatchers.IO) {
             runCatching {
@@ -260,17 +284,38 @@ class LanDiscoveryEngine(
                     put("platform", "ANDROID")
                     put("port", controlPort)
                     put("fp", fingerprintPrefix.take(23))
+                    put("probe", isProbe)
                 }.toString().toByteArray(Charsets.UTF_8)
+
+                val targets = linkedSetOf<InetAddress>()
+                runCatching { targets.add(InetAddress.getByName("255.255.255.255")) }
+                runCatching {
+                    val ifaces = java.net.NetworkInterface.getNetworkInterfaces()
+                    while (ifaces != null && ifaces.hasMoreElements()) {
+                        val iface = ifaces.nextElement()
+                        if (!iface.isUp || iface.isLoopback) continue
+                        for (addr in iface.interfaceAddresses) {
+                            val bcast = addr.broadcast
+                            if (bcast is java.net.Inet4Address) {
+                                targets.add(bcast)
+                            }
+                        }
+                    }
+                }
 
                 DatagramSocket().use { sock ->
                     sock.broadcast = true
-                    val packet = DatagramPacket(
-                        payload,
-                        payload.size,
-                        InetAddress.getByName("255.255.255.255"),
-                        ProtocolConstants.DEFAULT_DISCOVERY_UDP_PORT
-                    )
-                    sock.send(packet)
+                    for (target in targets) {
+                        runCatching {
+                            val packet = DatagramPacket(
+                                payload,
+                                payload.size,
+                                target,
+                                ProtocolConstants.DEFAULT_DISCOVERY_UDP_PORT
+                            )
+                            sock.send(packet)
+                        }
+                    }
                 }
             }
         }
@@ -284,15 +329,17 @@ class LanDiscoveryEngine(
             if (peerId.length < 8) return null
             val port = json.optInt("port", ProtocolConstants.DEFAULT_CONTROL_PORT)
             if (port !in 1..65535) return null
+            val advertisedHost = json.optString("host", "").takeIf { it.isNotBlank() && it != "0.0.0.0" && it != "127.0.0.1" }
+            val fullFp = json.optString("fullFp", "").takeIf { it.length >= 32 }
             DiscoveredDevice(
                 deviceId = peerId,
                 displayName = json.optString("name", "Apex Peer"),
                 platform = DevicePlatform.fromString(json.optString("platform", "WINDOWS")),
-                host = sourceHost,
+                host = advertisedHost ?: sourceHost,
                 port = port,
                 protocolVersion = json.optInt("v", 1),
-                fingerprintPrefix = json.optString("fp", "UNVERIFIED"),
-                discoveryMethod = "LAN UDP Broadcast"
+                fingerprintPrefix = fullFp ?: json.optString("fp", "UNVERIFIED"),
+                discoveryMethod = "LAN UDP Discovery"
             )
         }.getOrNull()
     }
